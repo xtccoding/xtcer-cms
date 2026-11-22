@@ -9,7 +9,7 @@ import { listDeals, listLikeCounts } from '../lib/store'
 import { resolveSalt } from '../lib/interactions'
 import { monthlyCny } from '../lib/price.mjs'
 import { resolveFreebie, FREEBIE_META, type FreebieKind } from '../lib/freebie'
-import { FESTIVALS, dealMatchesFestival } from '../data/festivals'
+import { FESTIVALS, dealMatchesFestival, isFestivalActive } from '../data/festivals'
 import {
   resolveCuration,
   DIFFICULTY_RANK,
@@ -84,9 +84,10 @@ const isReferenceTab = catRaw === 'reference'
 const festivalMatch = catRaw.match(/^festival-(.+)$/)
 const activeFestivalId = festivalMatch ? festivalMatch[1] : ''
 const festivalMeta = FESTIVALS.find(f => f.id === activeFestivalId) || null
-const isFestivalTab = !!festivalMeta
+// 节令窗口结束的专区不再可进（Tab 已隐藏，直达 URL 也回落到全部）
+const isFestivalTab = !!festivalMeta && isFestivalActive(festivalMeta)
 
-// 每个节日当前命中的 deal 数，用于 Tab 上的角标（0 条也显示 Tab，方便知道有这个专区）
+// 每个节日当前命中的 deal 数，用于 Tab 上的角标；只有窗口内的节日才渲染 Tab
 const festivalCounts: Record<string, number> = {}
 for (const f of FESTIVALS) {
   festivalCounts[f.id] = deals.filter(d => !d.curation.reference && dealMatchesFestival(d, f)).length
@@ -358,7 +359,7 @@ const pageTitle =
       <div class="tabs tabs-sub">
         <a class:list={['tab', !cat && !isReferenceTab && 'active']} href={makeUrl({ cat: '', page: 1 })}>全部</a>
         {/* 节日专区 Tab 放在最前：节令期间是用户最关心的入口，别让它被挤出可视区 */}
-        {FESTIVALS.map(f => (
+        {FESTIVALS.filter(f => isFestivalActive(f)).map(f => (
           <a
             class:list={['tab', 'tab-fest', cat === `festival-${f.id}` && 'active']}
             href={makeUrl({ cat: `festival-${f.id}`, page: 1 })}
