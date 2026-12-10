@@ -1,4 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <path fill="black"
-    d="M6 5h5l5 7 6-7h4l-8 10 8 12h-5l-6-8-6 8H5l9-11z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="xt-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131b2e"/>
+      <stop offset="52%" stop-color="#090d18"/>
+      <stop offset="100%" stop-color="#05070e"/>
+    </linearGradient>
+    <radialGradient id="xt-glow-a" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(50 12) rotate(135) scale(34)">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#3b82f6" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="xt-glow-b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(12 54) rotate(-45) scale(26)">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="xt-rim" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.26"/>
+      <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="xt-cyan" x1="12" y1="47" x2="36" y2="17" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="xt-bar" x1="34" y1="20" x2="53" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="55%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+    <linearGradient id="xt-white" x1="24" y1="17" x2="24" y2="47" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+    <clipPath id="xt-clip">
+      <rect x="2" y="2" width="60" height="60" rx="15"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#xt-clip)">
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#xt-bg)"/>
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#xt-glow-a)"/>
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#xt-glow-b)"/>
+  </g>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="url(#xt-rim)" stroke-width="1.5"/>
+
+  <!-- X upward prism slash -->
+  <polygon points="11.5,47 19,47 34.5,17 27,17" fill="url(#xt-cyan)"/>
+  <!-- Subtle depth notch at crossing -->
+  <polygon points="19.5,27.5 23.5,27.5 28.5,36.5 24.5,36.5" fill="#060913" fill-opacity="0.38"/>
+  <!-- X primary downward blade -->
+  <polygon points="11.5,17 19,17 34.5,47 27,47" fill="url(#xt-white)"/>
+
+  <!-- T vertical stem -->
+  <path d="M40.5 23.5H47.5V45.8C47.5 46.46 46.96 47 46.3 47H41.7C41.04 47 40.5 46.46 40.5 45.8V23.5Z" fill="url(#xt-white)"/>
+  <!-- T chamfered top signal crossbar parallel to X slash -->
+  <path d="M37.6 17H51.3C51.96 17 52.5 17.54 52.5 18.2V22.3C52.5 22.96 51.96 23.5 51.3 23.5H34.25L37.6 17Z" fill="url(#xt-bar)"/>
 </svg>

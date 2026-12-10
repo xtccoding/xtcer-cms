@@ -1,18 +1,8 @@
 /**
- * D1（SQLite）数据库结构定义 —— Drizzle ORM。
- *
- * 从 Supabase/Postgres 迁移时的类型映射：
- *   uuid         → TEXT（应用侧 crypto.randomUUID() 生成，SQLite 无 uuid 类型）
- *   timestamptz  → TEXT（统一 ISO 8601 UTC 字符串，定长毫秒精度，保证字符串排序 == 时间排序）
- *   text[]       → TEXT（JSON 数组字符串，读写由 store 层负责 JSON.parse/stringify）
- *   jsonb        → TEXT（JSON 字符串，同上）
- *   boolean      → INTEGER 0/1
- *   numeric      → REAL
- *
- * 这里刻意**不使用** drizzle 的 json mode：D1 里历史数据可能有 NULL/空串，
- * 显式在 store 层解析更容易控制兜底，也避免 mode 默认值在不同版本间的差异。
+ * D1（SQLite）数据库结构定义 —— Drizzle ORM（唯一 Schema 真源）。
+ * 与 database/d1-schema.sql、database/accounts.sql、database/tag-index.sql 一一对应。
  */
-import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, index, uniqueIndex, primaryKey } from 'drizzle-orm/sqlite-core'
 
 export const posts = sqliteTable(
   'posts',
@@ -48,15 +38,12 @@ export const links = sqliteTable(
   (t) => [index('idx_links_sort').on(t.sort_order)],
 )
 
-export const blacklist = sqliteTable(
-  'blacklist',
-  {
-    id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
-    ip: text('ip').notNull().unique(),
-    reason: text('reason'),
-    created_at: text('created_at').notNull().$defaultFn(() => new Date().toISOString()),
-  },
-)
+export const blacklist = sqliteTable('blacklist', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  ip: text('ip').notNull().unique(),
+  reason: text('reason'),
+  created_at: text('created_at').notNull().$defaultFn(() => new Date().toISOString()),
+})
 
 export const deals = sqliteTable(
   'deals',
@@ -114,6 +101,30 @@ export const feeds = sqliteTable(
     index('idx_feeds_priority').on(t.priority),
     index('idx_feeds_url_hash').on(t.url_hash),
     index('idx_feeds_created').on(t.created_at),
+  ],
+)
+
+export const feedTags = sqliteTable(
+  'feed_tags',
+  {
+    feed_id: text('feed_id').notNull(),
+    tag_key: text('tag_key').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.feed_id, t.tag_key] }),
+    index('idx_feed_tags_tag').on(t.tag_key),
+  ],
+)
+
+export const postTagsIndex = sqliteTable(
+  'post_tags',
+  {
+    post_id: text('post_id').notNull(),
+    tag_key: text('tag_key').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.post_id, t.tag_key] }),
+    index('idx_post_tags_tag').on(t.tag_key),
   ],
 )
 
@@ -183,13 +194,6 @@ export const feedback = sqliteTable(
   (t) => [index('idx_feedback_created_at').on(t.created_at)],
 )
 
-/**
- * 文章评论（自建，取代 Giscus 外部脚本）。
- *
- * - 单层回复：parent_id 指向同 post 下的顶层评论（不递归嵌套，UI 只有一级）
- * - status: visible / hidden，后台可隐藏，公开接口只返回 visible
- * - ip_hash 只存 SHA-256(salt+ip)，用于限流与防刷，不存明文
- */
 export const comments = sqliteTable(
   'comments',
   {
@@ -221,30 +225,21 @@ export const siteSettings = sqliteTable(
   (t) => [index('idx_site_settings_key').on(t.key)],
 )
 
-// ---------------------------------------------------------------- 用户体系
-// 见 database/accounts.sql。密码与会话都只存摘要，见 src/lib/auth.ts。
-
-export const users = sqliteTable(
-  'users',
-  {
-    id: text('id').primaryKey(),
-    username: text('username').notNull(),
-    /** 小写用户名，唯一索引 —— 避免「Alice / alice」重复注册。 */
-    username_lower: text('username_lower').notNull().unique(),
-    password_hash: text('password_hash').notNull(),
-    password_salt: text('password_salt').notNull(),
-    points: integer('points').notNull().default(0),
-    streak: integer('streak').notNull().default(0),
-    /** YYYY-MM-DD（Asia/Shanghai），为空表示从未签到。 */
-    last_checkin: text('last_checkin'),
-    created_at: text('created_at').notNull(),
-  },
-)
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  username: text('username').notNull(),
+  username_lower: text('username_lower').notNull().unique(),
+  password_hash: text('password_hash').notNull(),
+  password_salt: text('password_salt').notNull(),
+  points: integer('points').notNull().default(0),
+  streak: integer('streak').notNull().default(0),
+  last_checkin: text('last_checkin'),
+  created_at: text('created_at').notNull(),
+})
 
 export const userSessions = sqliteTable(
   'user_sessions',
   {
-    /** SHA-256(token)，不存 token 原文。 */
     token_hash: text('token_hash').primaryKey(),
     user_id: text('user_id').notNull(),
     created_at: text('created_at').notNull(),
@@ -296,7 +291,6 @@ export const userBadges = sqliteTable(
   {
     user_id: text('user_id').notNull(),
     badge_id: text('badge_id').notNull(),
-    /** auto = 达成条件自动发放；shop = 积分兑换。 */
     source: text('source').notNull().default('auto'),
     created_at: text('created_at').notNull(),
   },

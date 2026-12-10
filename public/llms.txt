@@ -41,8 +41,9 @@ XTcer 是一个专注于前沿技术的内容平台，提供 AI 情报、安全�
 返回结构化 JSON 搜索结果，支持分页、排序、类型筛选。
 
 ### 公开数据
-- `GET /api/deals` - 优惠列表
-- `GET /api/feeds` - 情报列表
+- `GET /api/health` - 服务与数据库健康探活（JSON）
+- `GET /api/deals` - 优惠与免费福利列表
+- `GET /api/feeds` - 实时情报列表
 - `GET /api/settings` - 站点配置
 
 ### RSS

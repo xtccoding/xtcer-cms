@@ -1,9 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#000"/>
-  <rect x="50" y="50" width="1100" height="530" rx="20" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.1)" stroke-width="2"/>
-  <g transform="translate(540, 200)">
-    <path fill="white" d="M6 5h5l5 7 6-7h4l-8 10 8 12h-5l-6-8-6 8H5l9-11z" transform="scale(8)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="og-bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06080f"/>
+      <stop offset="55%" stop-color="#090d19"/>
+      <stop offset="100%" stop-color="#05060b"/>
+    </linearGradient>
+    <radialGradient id="og-aura-1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(960 110) rotate(135) scale(520 340)">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.22"/>
+      <stop offset="48%" stop-color="#3b82f6" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="og-aura-2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(220 560) rotate(-35) scale(480 300)">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="og-card-rim" x1="64" y1="56" x2="1136" y2="574" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="og-icon-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131b2e"/>
+      <stop offset="100%" stop-color="#05070e"/>
+    </linearGradient>
+    <linearGradient id="og-cyan" x1="12" y1="47" x2="36" y2="17" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="og-bar" x1="34" y1="20" x2="53" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="55%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+    <linearGradient id="og-white" x1="24" y1="17" x2="24" y2="47" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+    <pattern id="og-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#og-bg)"/>
+  <rect width="1200" height="630" fill="url(#og-grid)"/>
+  <rect width="1200" height="630" fill="url(#og-aura-1)"/>
+  <rect width="1200" height="630" fill="url(#og-aura-2)"/>
+
+  <!-- Editorial outer frame -->
+  <rect x="64" y="56" width="1072" height="518" rx="28" fill="rgba(12,16,28,0.62)" stroke="url(#og-card-rim)" stroke-width="1.5"/>
+
+  <!-- Top bar metadata -->
+  <circle cx="116" cy="112" r="5" fill="#22d3ee"/>
+  <text x="134" y="118" font-family="'Inter', system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" letter-spacing="0.16em" fill="#94a3b8">XTCER.CN · EDGE INTELLIGENCE</text>
+  <rect x="938" y="96" width="146" height="32" rx="16" fill="rgba(34,211,238,0.1)" stroke="rgba(34,211,238,0.3)" stroke-width="1"/>
+  <text x="1011" y="117" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#38bdf8" text-anchor="middle">HONO EDGE v2</text>
+
+  <!-- Large Brand Mark -->
+  <g transform="translate(110, 182) scale(2.65)">
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#og-icon-bg)"/>
+    <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="url(#og-card-rim)" stroke-width="1.5"/>
+    <polygon points="11.5,47 19,47 34.5,17 27,17" fill="url(#og-cyan)"/>
+    <polygon points="19.5,27.5 23.5,27.5 28.5,36.5 24.5,36.5" fill="#060913" fill-opacity="0.38"/>
+    <polygon points="11.5,17 19,17 34.5,47 27,47" fill="url(#og-white)"/>
+    <path d="M40.5 23.5H47.5V45.8C47.5 46.46 46.96 47 46.3 47H41.7C41.04 47 40.5 46.46 40.5 45.8V23.5Z" fill="url(#og-white)"/>
+    <path d="M37.6 17H51.3C51.96 17 52.5 17.54 52.5 18.2V22.3C52.5 22.96 51.96 23.5 51.3 23.5H34.25L37.6 17Z" fill="url(#og-bar)"/>
   </g>
-  <text x="600" y="420" font-family="system-ui, -apple-system, sans-serif" font-size="48" font-weight="700" fill="white" text-anchor="middle">XTCer CMS</text>
-  <text x="600" y="480" font-family="system-ui, -apple-system, sans-serif" font-size="24" fill="rgba(255,255,255,0.6)" text-anchor="middle">技术文章 · 云服务优惠 · AI情报</text>
+
+  <!-- Headline & Subtitle -->
+  <text x="322" y="266" font-family="'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif" font-size="88" font-weight="700" letter-spacing="-0.04em" fill="#ffffff">XT<tspan font-weight="400" fill="#94a3b8">cer</tspan></text>
+  <text x="326" y="328" font-family="'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="30" font-weight="500" fill="#cbd5e1">探索前沿，洞见未来 · 开发者情报与云端免费福利站</text>
+
+  <!-- Pillar Chips -->
+  <g transform="translate(110, 444)">
+    <rect x="0" y="0" width="212" height="52" rx="14" fill="rgba(59,130,246,0.12)" stroke="rgba(59,130,246,0.34)" stroke-width="1"/>
+    <text x="106" y="32" font-family="'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="600" fill="#93c5fd" text-anchor="middle">免费云服务福利</text>
+
+    <rect x="234" y="0" width="212" height="52" rx="14" fill="rgba(34,211,238,0.1)" stroke="rgba(34,211,238,0.32)" stroke-width="1"/>
+    <text x="340" y="32" font-family="'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="600" fill="#67e8f9" text-anchor="middle">AI 与安全情报流</text>
+
+    <rect x="468" y="0" width="212" height="52" rx="14" fill="rgba(129,140,248,0.12)" stroke="rgba(129,140,248,0.32)" stroke-width="1"/>
+    <text x="574" y="32" font-family="'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="600" fill="#c7d2fe" text-anchor="middle">深度工程技术文</text>
+
+    <rect x="702" y="0" width="278" height="52" rx="14" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <text x="841" y="32" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="500" fill="#94a3b8" text-anchor="middle">ZERO TRACKERS · D1+R2</text>
+  </g>
 </svg>

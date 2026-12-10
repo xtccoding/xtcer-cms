@@ -170,3 +170,19 @@ CREATE TABLE IF NOT EXISTS site_settings (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_site_settings_key ON site_settings(key);
+
+-- 标签索引表（避免对 JSON tags 列做前导通配符 LIKE 全表扫描）
+CREATE TABLE IF NOT EXISTS feed_tags (
+  feed_id TEXT NOT NULL,
+  tag_key TEXT NOT NULL,
+  PRIMARY KEY (feed_id, tag_key)
+);
+CREATE INDEX IF NOT EXISTS idx_feed_tags_tag ON feed_tags(tag_key);
+
+CREATE TABLE IF NOT EXISTS post_tags (
+  post_id TEXT NOT NULL,
+  tag_key TEXT NOT NULL,
+  PRIMARY KEY (post_id, tag_key)
+);
+CREATE INDEX IF NOT EXISTS idx_post_tags_tag ON post_tags(tag_key);
+
