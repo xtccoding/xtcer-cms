@@ -203,9 +203,13 @@ export async function withEdgeCache(
   try {
     const hit = await edgeCache.match(cacheKey)
     if (hit) {
-      const sameBuild = hit.headers.get('X-XTcer-Build') === buildId
-      if (!sameBuild) {
-        // 新部署上线：不返回旧版 UI，但保留旧副本做 D1 故障时的安全兜底
+      const hitBuild = hit.headers.get('X-XTcer-Build')
+      const sameBuild = hitBuild === buildId
+      if (!hitBuild) {
+        // 清理旧架构（如 Astro）遗留缓存，其引用的哈希 CSS 已不存在，绝不可作为降级回退
+        if (waitUntil) waitUntil(edgeCache.delete(cacheKey).catch(() => {}))
+      } else if (!sameBuild) {
+        // v2 新部署上线：不返回旧版 UI，但保留旧 v2 副本（复用稳定的 /assets/app.css）做 D1 故障兜底
         staleBuildFallback = hit
       } else {
         const freshUntil = Number(hit.headers.get('X-XTcer-Fresh-Until') || '0')
