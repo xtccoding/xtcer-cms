@@ -88,14 +88,62 @@ export const Document: FC<PropsWithChildren<DocumentProps>> = ({
   )
 }
 
-const NAV_ITEMS: Array<{ key: NavKey; href: string; label: string }> = [
+const NAV_ITEMS: Array<{ key: NavKey; href: string; label: string; badge?: string }> = [
   { key: 'home', href: '/', label: '首页' },
-  { key: 'deals', href: '/deals', label: '免费福利' },
+  { key: 'deals', href: '/deals', label: '免费福利', badge: '¥0' },
   { key: 'feeds', href: '/feeds', label: '情报流' },
   { key: 'posts', href: '/posts', label: '深度文章' },
   { key: 'tags', href: '/tags', label: '标签' },
   { key: 'topics', href: '/topics/ai', label: '专题' },
 ]
+
+const NavIcon: FC<{ name: NavKey }> = ({ name }) => {
+  switch (name) {
+    case 'home':
+      return (
+        <svg class="xt-nav-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5" />
+          <path d="M5 9.5V20a1 1 0 001 1h12a1 1 0 001-1V9.5" />
+        </svg>
+      )
+    case 'deals':
+      return (
+        <svg class="xt-nav-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
+        </svg>
+      )
+    case 'feeds':
+      return (
+        <svg class="xt-nav-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </svg>
+      )
+    case 'posts':
+      return (
+        <svg class="xt-nav-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" />
+        </svg>
+      )
+    case 'tags':
+      return (
+        <svg class="xt-nav-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="9" x2="20" y2="9" />
+          <line x1="4" y1="15" x2="20" y2="15" />
+          <line x1="10" y1="3" x2="8" y2="21" />
+          <line x1="16" y1="3" x2="14" y2="21" />
+        </svg>
+      )
+    default:
+      return (
+        <svg class="xt-nav-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 17 12 22 22 17" />
+          <polyline points="2 12 12 17 22 12" />
+        </svg>
+      )
+  }
+}
 
 export const SiteHeader: FC<{ active?: NavKey }> = ({ active = 'none' }) => (
   <header class="xt-header">
@@ -111,18 +159,20 @@ export const SiteHeader: FC<{ active?: NavKey }> = ({ active = 'none' }) => (
             class={`xt-nav-link${active === item.key ? ' active' : ''}`}
             aria-current={active === item.key ? 'page' : undefined}
           >
-            {item.label}
+            <NavIcon name={item.key} />
+            <span>{item.label}</span>
+            {item.badge && <span class="xt-nav-badge">{item.badge}</span>}
           </a>
         ))}
       </nav>
 
       <div class="xt-header-actions">
         <button type="button" class="xt-search-trigger" data-open-search aria-label="全局搜索">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
-          <span class="xt-search-text">搜索内容…</span>
+          <span class="xt-search-text">搜索…</span>
           <kbd class="xt-kbd xt-search-kbd">⌘K</kbd>
         </button>
 
@@ -139,9 +189,12 @@ export const SiteHeader: FC<{ active?: NavKey }> = ({ active = 'none' }) => (
         <a
           href="/account"
           id="nav-account-pill"
-          class={`xt-btn xt-btn-sm${active === 'account' ? ' xt-btn-primary' : ''}`}
+          class={`xt-account-pill${active === 'account' ? ' active' : ''}`}
           title="每日签到与个人中心"
         >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6z" />
+          </svg>
           <span id="nav-account-label">签到</span>
         </a>
 
@@ -160,13 +213,14 @@ export const SiteHeader: FC<{ active?: NavKey }> = ({ active = 'none' }) => (
     </div>
 
     <div class="xt-mobile-drawer" id="mobile-nav-drawer">
-      <div class="grid grid-cols-3 gap-2 mb-3">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
         {NAV_ITEMS.map((item) => (
           <a
             href={item.href}
-            class={`xt-nav-link text-center${active === item.key ? ' active' : ''}`}
+            class={`xt-nav-link justify-center${active === item.key ? ' active' : ''}`}
           >
-            {item.label}
+            <NavIcon name={item.key} />
+            <span>{item.label}</span>
           </a>
         ))}
       </div>

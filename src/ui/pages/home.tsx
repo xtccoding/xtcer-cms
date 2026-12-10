@@ -306,13 +306,28 @@ export const HomePage: FC<HomePageProps> = ({
                   )}
                 </div>
               ) : (
-                <div class="xt-card p-5 flex-1 flex flex-col justify-between">
+                <div class="xt-card p-5 flex-1 flex flex-col justify-between gap-4">
                   <div>
-                    <span class="tone-pill tone-blue mb-2">实时情报雷达</span>
-                    <h2 class="font-display text-lg font-bold mb-1">全天候追踪技术动态</h2>
-                    <p class="text-xs text-[var(--text-secondary)]">覆盖 AI 模型发布、安全 CVE 预警、开源趋势与开发者云端免费额度。</p>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                      <span class="tone-pill tone-blue">垂直专题雷达</span>
+                      <span class="text-[11px] font-mono-xt text-[var(--text-muted)]">6 个核心频道</span>
+                    </div>
+                    <h2 class="font-display text-lg font-bold mb-1">全天候追踪前沿技术信号</h2>
+                    <p class="text-xs text-[var(--text-secondary)] mb-4">覆盖 AI 模型发布、安全 CVE 预警、开源趋势与开发者云端免费额度。</p>
+                    <div class="grid grid-cols-2 gap-2">
+                      {TOPIC_LIST.map((t) => (
+                        <a
+                          href={`/topics/${t.slug}`}
+                          class="p-2.5 rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] border border-[var(--border)] hover:border-[var(--primary)] transition-colors flex items-center gap-2 text-xs font-medium"
+                        >
+                          <span class="w-2 h-2 rounded-full shrink-0" style={`background:${TOPIC_ACCENT[t.slug] || 'var(--primary)'}`} />
+                          <span class="truncate">{t.shortLabel}</span>
+                        </a>
+                      ))}
+                    </div>
                   </div>
-                  <div class="pt-3 border-t border-[var(--border)] flex justify-end">
+                  <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                    <a href="/deals" class="xt-btn xt-btn-sm">免费福利</a>
                     <a href="/feeds" class="xt-btn xt-btn-primary xt-btn-sm">进入情报流 →</a>
                   </div>
                 </div>
