@@ -1107,6 +1107,60 @@ button, input, textarea, select {
   font-weight: 600;
 }
 
+/* ============================================================================
+   DealCard Precision Spacing & Soft Callouts
+   ============================================================================ */
+.deal-card {
+  height: 100%;
+}
+.deal-card-warn {
+  border-color: color-mix(in srgb, var(--orange) 32%, var(--border));
+}
+
+.deal-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.55rem;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.deal-meta-good {
+  color: var(--green-text);
+  background: color-mix(in srgb, var(--green) 8%, var(--bg-subtle));
+  border-color: color-mix(in srgb, var(--green) 24%, var(--border));
+}
+.deal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.deal-callout {
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.76rem;
+  border: 1px solid var(--border);
+}
+.deal-callout-red {
+  background: color-mix(in srgb, var(--red) 6%, var(--bg-subtle));
+  border-color: color-mix(in srgb, var(--red) 20%, var(--border));
+  color: var(--red-text);
+}
+.deal-callout-amber {
+  background: color-mix(in srgb, var(--orange) 7%, var(--bg-subtle));
+  border-color: color-mix(in srgb, var(--orange) 24%, var(--border));
+  color: var(--orange-text);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

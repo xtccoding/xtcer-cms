@@ -194,7 +194,7 @@ export const DealsPage: FC<DealsPageProps> = (props) => {
                   </div>
                   <p class="text-xs text-[var(--text-muted)]">{sec.meta.desc}</p>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start">
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {sec.items.map((deal) => (
                     <DealCard
                       deal={deal}
@@ -210,7 +210,7 @@ export const DealsPage: FC<DealsPageProps> = (props) => {
             ))}
           </div>
         ) : pageItems.length > 0 ? (
-          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start">
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {pageItems.map((deal) => (
               <DealCard
                 deal={deal}

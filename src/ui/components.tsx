@@ -227,119 +227,137 @@ export const DealCard: FC<{
 }> = ({ deal, categoryLabel, freebie, likeCount = 0, likesEnabled = false, userActions = false }) => {
   const c = deal.curation
   const freeTone = freebie?.kind === 'full' ? 'green' : freebie?.kind === 'quota' ? 'blue' : 'amber'
-  const borderAccent =
-    c.difficulty === 'hard'
-      ? ' border-l-2 border-l-[var(--orange)]'
-      : c.supplement
-        ? ' border-l-2 border-l-[var(--orange)]'
-        : c.reference
-          ? ' border-l-2 border-l-[var(--border-strong)]'
-          : ''
+  const regionLabel =
+    deal.region === 'cn'
+      ? '国内'
+      : deal.region === 'global'
+        ? '全球'
+        : deal.region || ''
+
+  // 合并单一干净的元信息徽标行（地区 / 带宽 / 绑卡 / 支付友好），避免多行标签墙互相挤压
+  const payText = c.freeNoCard
+    ? '无需绑卡'
+    : c.payments && c.payments.length > 0
+      ? c.payments.map((p) => PAYMENT_META[p].label).join(' / ')
+      : ''
 
   return (
     <article
-      class={`xt-card xt-card-lift p-4 flex flex-col gap-2.5${borderAccent}`}
+      class={`xt-card xt-card-lift deal-card p-5 flex flex-col gap-3.5${c.difficulty === 'hard' || c.supplement ? ' deal-card-warn' : ''}`}
       data-cat={deal.category}
       data-diff={c.difficulty}
     >
-      {/* Top row: Provider + Badges */}
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] truncate">
-          {deal.provider}
-        </span>
-        <div class="flex items-center gap-1 flex-wrap justify-end">
+      {/* 1. Eyebrow: Provider · Category (left) + Single Primary Status Pill (right) */}
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 min-w-0 text-[11px] font-mono-xt text-[var(--text-muted)]">
+          <span class="font-semibold uppercase tracking-wider text-[var(--text-secondary)] truncate">
+            {deal.provider}
+          </span>
+          <span class="opacity-40 shrink-0">·</span>
+          <span class="shrink-0">{categoryLabel}</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
           {freebie?.isFree && freebie.kind && (
             <span class={`tone-pill tone-${freeTone}`}>{FREEBIE_META[freebie.kind].label}</span>
           )}
           {c.reference && <span class="tone-pill tone-muted">标准价</span>}
-          {c.supplement && <span class="tone-pill tone-amber">买赠补充</span>}
+          {c.supplement && <span class="tone-pill tone-amber">买赠</span>}
           {c.difficulty !== 'easy' && !c.reference && (
             <span class={`tone-pill ${c.difficulty === 'hard' ? 'tone-red' : 'tone-amber'}`}>
               {DIFFICULTY_META[c.difficulty].label}
             </span>
           )}
-          <span class="tone-pill tone-muted">{categoryLabel}</span>
         </div>
       </div>
 
-      {/* Product Title */}
-      <h3 class="text-[0.95rem] font-semibold leading-snug text-[var(--text)]">
-        {deal.url ? (
-          <a href={deal.url} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--primary)] transition-colors">
-            {deal.product}
-          </a>
-        ) : (
-          deal.product
-        )}
-      </h3>
+      {/* 2. Title + Price Header */}
+      <div class="flex items-baseline justify-between gap-3">
+        <h3 class="text-[1.02rem] font-semibold leading-snug text-[var(--text)] min-w-0">
+          {deal.url ? (
+            <a href={deal.url} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--primary)] transition-colors">
+              {deal.product}
+            </a>
+          ) : (
+            deal.product
+          )}
+        </h3>
 
-      {/* Price */}
-      <div class="flex items-baseline gap-2 font-display tabular-nums">
-        {freebie?.kind === 'full' ? (
-          <>
+        <div class="flex items-baseline gap-1.5 font-display tabular-nums shrink-0 text-right">
+          {freebie?.kind === 'full' ? (
             <span class="text-2xl font-bold text-[var(--green-text)] leading-none">¥0</span>
-            {deal.price !== '免费' && <span class="text-xs text-[var(--text-muted)]">{deal.price}</span>}
-          </>
-        ) : (
-          <>
-            <span class={`text-lg font-bold leading-none ${c.reference ? 'text-[var(--text-secondary)]' : 'text-[var(--green-text)]'}`}>
+          ) : (
+            <span class={`text-base font-bold leading-none ${c.reference ? 'text-[var(--text-secondary)]' : 'text-[var(--green-text)]'}`}>
               {deal.price}
             </span>
-            {deal.price_cny ? <span class="text-xs text-[var(--text-muted)]">≈ ¥{deal.price_cny}</span> : null}
-          </>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Specs */}
-      {(deal.config || deal.bandwidth || deal.region) && (
-        <div class="flex flex-wrap gap-1.5 text-xs text-[var(--text-secondary)] font-mono-xt">
-          {deal.config && <span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border)]">{deal.config}</span>}
-          {deal.bandwidth && <span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border)]">{deal.bandwidth}</span>}
-          {deal.region && <span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border)]">{deal.region}</span>}
-        </div>
-      )}
-
-      {/* Performance note */}
-      {c.perf && (
-        <p class="text-xs text-[var(--text-secondary)] px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--primary)_7%,transparent)] border-l-2 border-[var(--primary)]">
-          <strong class="text-[var(--primary)] mr-1">性能</strong>
-          {c.perf}
+      {/* 3. Spec Summary (clean readable line, never stuffed into a cramped badge) */}
+      {(deal.config || (freebie?.kind === 'full' && deal.price !== '免费') || deal.price_cny) && (
+        <p class="text-[0.82rem] leading-relaxed text-[var(--text-secondary)] m-0">
+          {deal.config}
+          {!deal.config && freebie?.kind === 'full' && deal.price !== '免费' ? deal.price : ''}
+          {deal.price_cny && freebie?.kind !== 'full' ? (
+            <span class="ml-1.5 font-mono-xt text-xs text-[var(--text-muted)]">(≈ ¥{deal.price_cny})</span>
+          ) : null}
         </p>
       )}
 
-      {/* Pros */}
-      {c.pros && c.pros.length > 0 && (
-        <div class="flex flex-wrap gap-1">
-          {c.pros.map((p) => (
-            <span class="tone-pill tone-green">✓ {p}</span>
-          ))}
+      {/* 4. Single Unified Meta Strip (uniform pill height & airy spacing) */}
+      {(regionLabel || deal.bandwidth || payText) && (
+        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+          {regionLabel && (
+            <span class="deal-meta-chip">
+              <span class="deal-dot" style="background:var(--primary)" />
+              {regionLabel}
+            </span>
+          )}
+          {deal.bandwidth && (
+            <span class="deal-meta-chip font-mono-xt">{deal.bandwidth}</span>
+          )}
+          {c.freeNoCard ? (
+            <span class="deal-meta-chip deal-meta-good">
+              <span class="deal-dot" style="background:var(--green)" />
+              无需绑卡
+            </span>
+          ) : payText ? (
+            <span class={`deal-meta-chip${c.payments && isCnFriendly(c.payments) ? ' deal-meta-good' : ''}`}>
+              <span
+                class="deal-dot"
+                style={`background:${c.payments && isCnFriendly(c.payments) ? 'var(--green)' : 'var(--text-muted)'}`}
+              />
+              {c.payments && isCnFriendly(c.payments) ? `国内友好 · ${payText}` : payText}
+            </span>
+          ) : null}
         </div>
       )}
 
-      {/* Payment info */}
-      {c.freeNoCard ? (
-        <div>
-          <span class="tone-pill tone-green">完全免费 · 无需绑卡</span>
-        </div>
-      ) : (
-        c.payments &&
-        c.payments.length > 0 && (
-          <div class="flex flex-wrap items-center gap-1">
-            {isCnFriendly(c.payments) && <span class="tone-pill tone-green">国内友好</span>}
-            {c.payments.map((p) => (
-              <span class={`tone-pill ${isCnFriendly([p]) ? 'tone-green' : 'tone-muted'}`}>
-                {PAYMENT_META[p].label}
-              </span>
+      {/* 5. Highlights (Perf + Pros as clean editorial lines, not noisy pill walls) */}
+      {(c.perf || (c.pros && c.pros.length > 0)) && (
+        <div class="space-y-1.5 text-xs leading-relaxed">
+          {c.perf && (
+            <div class="flex items-start gap-2 text-[var(--text-secondary)]">
+              <span class="font-mono-xt text-[11px] font-semibold text-[var(--primary)] shrink-0 mt-0.5">⚡</span>
+              <span>{c.perf}</span>
+            </div>
+          )}
+          {c.pros &&
+            c.pros.map((p) => (
+              <div class="flex items-start gap-2 text-[var(--text-secondary)]">
+                <span class="text-[var(--green-text)] font-bold shrink-0">✓</span>
+                <span>{p}</span>
+              </div>
             ))}
-          </div>
-        )
+        </div>
       )}
 
-      {/* Vendor Compare */}
+      {/* 6. Vendor Compare (clean compact table) */}
       {c.compare && c.compare.length > 0 && (
-        <div class="px-2.5 py-2 rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] border border-[var(--border)] text-xs">
-          <div class="font-semibold text-[var(--text-secondary)] mb-1 flex justify-between gap-2">
-            <span>同规格大厂价</span>
+        <div class="px-3 py-2.5 rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] border border-[var(--border)] text-xs">
+          <div class="font-semibold text-[var(--text-secondary)] mb-1.5 flex justify-between gap-2 text-[11px]">
+            <span>同规格大厂价参考</span>
             {c.compareNote && <span class="font-normal text-[var(--text-muted)]">{c.compareNote}</span>}
           </div>
           <ul class="space-y-1">
@@ -354,21 +372,21 @@ export const DealCard: FC<{
         </div>
       )}
 
-      {/* TLD pricing table */}
+      {/* 7. TLD Pricing Table */}
       {c.tlds && c.tlds.length > 0 && (
-        <div class="space-y-1.5">
+        <div class="space-y-2">
           <div class="flex flex-wrap gap-1.5">
             {c.tlds
               .filter((t) => t.tag === 'hot')
               .slice(0, 4)
               .map((t) => (
-                <span class="text-xs font-mono-xt px-2 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border)]">
-                  <strong class="text-[var(--text)]">{t.tld}</strong>{' '}
+                <span class="deal-meta-chip font-mono-xt">
+                  <strong class="text-[var(--text)]">{t.tld}</strong>
                   <span class="text-[var(--text-muted)]">{t.price}</span>
                 </span>
               ))}
           </div>
-          <details class="text-xs border-t border-dashed border-[var(--border)] pt-1.5">
+          <details class="text-xs border-t border-dashed border-[var(--border)] pt-2">
             <summary class="cursor-pointer font-semibold text-[var(--primary)] select-none">
               展开全部 {c.tlds.length} 个后缀价格
             </summary>
@@ -376,15 +394,15 @@ export const DealCard: FC<{
               <tbody>
                 {c.tlds.map((t) => (
                   <tr class="border-b border-[var(--border)] last:border-b-0">
-                    <td class="py-1 font-mono-xt font-semibold text-[var(--text)]">{t.tld}</td>
-                    <td class="py-1">
+                    <td class="py-1.5 font-mono-xt font-semibold text-[var(--text)]">{t.tld}</td>
+                    <td class="py-1.5">
                       {t.tag && (
                         <span class={`tone-pill ${t.tag === 'hot' ? 'tone-red' : t.tag === 'cheap' ? 'tone-green' : 'tone-blue'}`}>
                           {TLD_TAG_META[t.tag].label}
                         </span>
                       )}
                     </td>
-                    <td class="py-1 text-right text-[var(--text-secondary)]">
+                    <td class="py-1.5 text-right text-[var(--text-secondary)]">
                       <div>{t.price}</div>
                       {t.note && <div class="text-[11px] text-[var(--text-muted)]">{t.note}</div>}
                     </td>
@@ -397,11 +415,11 @@ export const DealCard: FC<{
         </div>
       )}
 
-      {/* Promo code */}
+      {/* 8. Promo Code */}
       {c.promo && (
         <button
           type="button"
-          class="promo-chip flex items-center gap-2 w-full px-2.5 py-1.5 rounded-[var(--radius-sm)] border border-dashed border-[color-mix(in_srgb,var(--primary)_45%,transparent)] bg-[color-mix(in_srgb,var(--primary)_7%,transparent)] text-xs text-left cursor-pointer hover:border-[var(--primary)] transition-colors"
+          class="promo-chip flex items-center gap-2 w-full px-3 py-2 rounded-[var(--radius-sm)] border border-dashed border-[color-mix(in_srgb,var(--primary)_45%,transparent)] bg-[color-mix(in_srgb,var(--primary)_7%,transparent)] text-xs text-left cursor-pointer hover:border-[var(--primary)] transition-colors"
           data-copy-promo={c.promo}
         >
           <span class="text-[var(--text-muted)]">优惠码</span>
@@ -409,50 +427,42 @@ export const DealCard: FC<{
           <span class="promo-copy-label ml-auto text-[11px] text-[var(--text-muted)]">点击复制</span>
         </button>
       )}
-      {c.promoNote && <p class="text-xs text-[var(--text-muted)]">{c.promoNote}</p>}
+      {c.promoNote && <p class="text-xs text-[var(--text-muted)] m-0">{c.promoNote}</p>}
 
-      {c.warning && (
-        <p class="text-xs text-[var(--orange-text)] px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[var(--orange-soft)] border-l-2 border-[var(--orange)]">
-          {c.warning}
-        </p>
-      )}
-
-      {c.limits && c.limits.length > 0 && (
-        <div class="px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[var(--red-soft)] border-l-2 border-[var(--red)] text-xs">
-          <div class="font-semibold text-[var(--red-text)] mb-1">限制 / 注意</div>
-          <ul class="list-disc pl-4 space-y-0.5 text-[var(--text-secondary)]">
-            {c.limits.map((l) => (
-              <li>{l}</li>
-            ))}
-          </ul>
+      {/* 9. Warnings & Limits (soft unified callout, breathable padding) */}
+      {(c.warning || (c.limits && c.limits.length > 0)) && (
+        <div class={`deal-callout ${c.limits && c.limits.length > 0 ? 'deal-callout-red' : 'deal-callout-amber'}`}>
+          {c.warning && <div class="font-medium leading-relaxed">{c.warning}</div>}
+          {c.limits && c.limits.length > 0 && (
+            <>
+              <div class="text-[11px] font-semibold uppercase tracking-wide opacity-90 mb-1">限制 / 注意</div>
+              <ul class="space-y-0.5 pl-4 list-disc text-[var(--text-secondary)] leading-relaxed">
+                {c.limits.map((l) => (
+                  <li>{l}</li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
 
+      {/* 10. Editorial Footnote (plain subtle text, no extra bordered rectangle) */}
       {deal.notes && (
-        <p class="text-xs text-[var(--text-secondary)] leading-relaxed px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] border-l-2 border-[var(--border-strong)]">
+        <p class="text-xs text-[var(--text-muted)] leading-relaxed m-0">
           {deal.notes}
         </p>
       )}
 
       {c.tips && c.tips.length > 0 && (
-        <ul class="list-disc pl-4 space-y-0.5 text-xs text-[var(--text-muted)]">
+        <ul class="list-disc pl-4 space-y-0.5 text-xs text-[var(--text-muted)] leading-relaxed m-0">
           {c.tips.map((tip) => (
             <li>{tip}</li>
           ))}
         </ul>
       )}
 
-      {/* Footer Actions */}
-      <div class="mt-auto pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-[11px] text-[var(--text-muted)] font-mono-xt">
-          {deal.expiry && <span class="text-[var(--orange-text)]">截止 {deal.expiry}</span>}
-          {c.tutorialUrl && (
-            <a href={c.tutorialUrl} class="text-[var(--primary)] font-sans font-semibold hover:underline">
-              教程 →
-            </a>
-          )}
-        </div>
-
+      {/* 11. Balanced Footer: Secondary Actions Left, Primary CTA Right */}
+      <div class="mt-auto pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-1.5 flex-wrap">
           {userActions && deal.id && (
             <>
@@ -481,17 +491,26 @@ export const DealCard: FC<{
               <span class="like-count font-mono-xt font-bold">{likeCount}</span>
             </button>
           )}
-          {deal.url && (
-            <a
-              href={deal.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class={`xt-btn xt-btn-xs ${freebie?.isFree ? 'xt-btn-green' : 'xt-btn-primary'}`}
-            >
-              {freebie?.isFree ? '去领取 →' : '直达 ↗'}
+          {deal.expiry && (
+            <span class="text-[11px] font-mono-xt text-[var(--orange-text)]">截止 {deal.expiry}</span>
+          )}
+          {c.tutorialUrl && (
+            <a href={c.tutorialUrl} class="text-xs text-[var(--primary)] font-medium hover:underline">
+              教程 →
             </a>
           )}
         </div>
+
+        {deal.url && (
+          <a
+            href={deal.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class={`xt-btn xt-btn-xs shrink-0 ${freebie?.isFree ? 'xt-btn-green' : 'xt-btn-primary'}`}
+          >
+            {freebie?.isFree ? '去领取 →' : '直达 ↗'}
+          </a>
+        )}
       </div>
     </article>
   )

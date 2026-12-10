@@ -44,7 +44,7 @@ export interface HomePageProps {
 const HOT_QUERIES = ['免费 VPS', 'AI 额度', 'Cloudflare', 'CVE', 'GitHub']
 
 const TOPIC_ACCENT: Record<string, string> = {
-  ai: 'var(--violet)',
+  ai: 'var(--accent)',
   security: 'var(--red)',
   deals: 'var(--green)',
   github: 'var(--primary)',
@@ -404,9 +404,9 @@ export const HomePage: FC<HomePageProps> = ({
               </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start" id="home-freebies-grid">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="home-freebies-grid">
               {todayFreebies.map((deal) => (
-                <div data-free-kind={deal.freebie.kind}>
+                <div data-free-kind={deal.freebie.kind} class="h-full">
                   <DealCard
                     deal={deal}
                     freebie={deal.freebie}
