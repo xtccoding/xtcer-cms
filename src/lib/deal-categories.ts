@@ -1,4 +1,4 @@
-// 优惠分类的中文名。前台 /deals 与后台 /xadminx/deals 共用这一份，避免两边不一致。
+// 优惠分类的中文名。前台 /deals 与后台管理面板共用这一份，避免两边不一致。
 export const categoryMap: Record<string, string> = {
   compute: '云服务器',
   nat: 'NAT VPS',

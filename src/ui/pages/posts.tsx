@@ -7,7 +7,7 @@ import { raw } from 'hono/html'
 import { SiteShell } from '../Layout'
 import { Pagination, PostCard, type PostCardItem } from '../components'
 import type { CommentRow } from '../../lib/store'
-import { formatDate, SITE_URL, tagSlug } from '../../lib/content'
+import { formatDate, sanitizeHtml, SITE_URL, tagSlug } from '../../lib/content'
 
 export const PostsArchivePage: FC<{
   posts: PostCardItem[]
@@ -175,7 +175,7 @@ export const PostDetailPage: FC<PostDetailProps> = ({
 
             {/* Rendered Markdown Body */}
             <div class="xt-prose" id="article-prose">
-              {raw(htmlContent)}
+              {raw(sanitizeHtml(htmlContent))}
             </div>
 
             {/* Auto-extracted FAQ */}

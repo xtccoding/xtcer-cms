@@ -22,6 +22,7 @@ export interface Env {
 
 export interface AppVariables {
   adminBase: string
+  adminVerified?: boolean
 }
 
 export type AppConfig = {
@@ -33,7 +34,7 @@ export type AppContext = Context<AppConfig>
 
 export interface CookieJar {
   get(name: string): string | undefined
-  set(name: string, value: string, maxAgeSec?: number): void
+  set(name: string, value: string, maxAgeSec?: number, sameSite?: 'Lax' | 'Strict'): void
   delete(name: string): void
 }
 

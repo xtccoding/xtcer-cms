@@ -213,3 +213,13 @@ export function formatDate(
   }
   return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
+
+/** 净化 Markdown 渲染后的 HTML，防御存储型 XSS（移除脚本/嵌入标签、内联事件与危险协议）。 */
+export function sanitizeHtml(html: string): string {
+  if (!html) return ''
+  return html
+    .replace(/<(script|iframe|object|embed|form|base|meta)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|iframe|object|embed|form|base|meta)\b[^>]*\/?>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\b(href|src|action)\s*=\s*(['"])\s*(?:javascript|vbscript|data:text\/html):[^'"]*\2/gi, '$1=$2#$2')
+}

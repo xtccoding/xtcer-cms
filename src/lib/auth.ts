@@ -12,16 +12,18 @@ export const SESSION_MAX_AGE = 60 * 60 * 24 * 30 // 30 天
 const PBKDF2_ITERATIONS = 100_000
 const USERNAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{2,20}$/
 
+export const ADMIN_SESSION_TTL = 60 * 60 * 24 * 7 // 7 天
+
 export function cookieJar(c: AppContext): CookieJar {
   const isHttps = c.req.url.startsWith('https://')
   return {
     get: (name) => getCookie(c, name),
-    set: (name, value, maxAgeSec = SESSION_MAX_AGE) => {
+    set: (name, value, maxAgeSec = SESSION_MAX_AGE, sameSite: 'Lax' | 'Strict' = 'Lax') => {
       setCookie(c, name, value, {
         path: '/',
         httpOnly: true,
         secure: isHttps,
-        sameSite: 'Lax',
+        sameSite,
         maxAge: maxAgeSec,
       })
     },
@@ -30,7 +32,7 @@ export function cookieJar(c: AppContext): CookieJar {
         path: '/',
         httpOnly: true,
         secure: isHttps,
-        sameSite: 'Lax',
+        sameSite: 'Strict',
       })
     },
   }
@@ -47,11 +49,47 @@ export function resolveAdminPath(env?: Env): string {
   return raw.startsWith('/') ? raw.replace(/\/+$/, '') : `/${raw.replace(/\/+$/, '')}`
 }
 
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const enc = new TextEncoder()
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message))
+  return toHex(new Uint8Array(sig))
+}
+
+/** 签发带过期时间的 HMAC-SHA256 管理员会话令牌（Cookie 中绝不保存明文密码）。 */
+export async function signAdminSession(
+  env?: Env,
+  ttlSec = ADMIN_SESSION_TTL,
+): Promise<string | null> {
+  const password = resolveAdminPassword(env)
+  if (!password) return null
+  const exp = Math.floor(Date.now() / 1000) + ttlSec
+  const signingKey = `xtcer-admin-v2:${password}:${env?.LIKE_SALT || ''}`
+  const sig = await hmacSha256Hex(signingKey, `v2.${exp}`)
+  return `v2.${exp}.${sig}`
+}
+
+/** 校验管理员 HMAC 会话令牌与服务端过期时间。 */
+export async function verifyAdminSession(token: string, env?: Env): Promise<boolean> {
+  const password = resolveAdminPassword(env)
+  if (!password || !token) return false
+  const parts = token.split('.')
+  if (parts.length !== 3 || parts[0] !== 'v2') return false
+  const exp = Number.parseInt(parts[1], 10)
+  if (!Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000)) return false
+  const signingKey = `xtcer-admin-v2:${password}:${env?.LIKE_SALT || ''}`
+  const expected = await hmacSha256Hex(signingKey, `v2.${exp}`)
+  return timingSafeEqual(parts[2], expected)
+}
+
 export function isAdmin(c: AppContext): boolean {
-  const password = resolveAdminPassword(c.env)
-  if (!password) return false
-  const token = getCookie(c, ADMIN_COOKIE) || ''
-  return token.length > 0 && timingSafeEqual(token, password)
+  return c.get('adminVerified') === true
 }
 
 export function isFeedKey(c: AppContext): boolean {

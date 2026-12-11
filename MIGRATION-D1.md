@@ -74,7 +74,7 @@ npx wrangler d1 execute xtcer-content --remote --file=tmpwork/d1-import/blacklis
 3. `/feeds`、`/tags`、`/tags/:tag`、`/topics/:topic`、`/authors/XTcer`
 4. `/deals`：卡片、分类筛选、点赞
 5. `/rss.xml`、`/sitemap.xml`：全量条目（不再受 1000 行截断）
-6. `/xadminx`：概览计数、文章、优惠、情报、文件、反馈、外观
+6. `<ADMIN_PATH>`：概览计数、文章、优惠、情报、文件、反馈、外观
 7. 反馈提交与 `/s/:slug` 分享下载
 
 ## 六、容量

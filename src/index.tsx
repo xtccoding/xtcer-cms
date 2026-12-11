@@ -10,7 +10,8 @@
 import { Hono } from 'hono'
 import type { AppConfig } from './types'
 import { getWaitUntil } from './types'
-import { resolveAdminPath } from './lib/auth'
+import { ADMIN_COOKIE, resolveAdminPath, verifyAdminSession } from './lib/auth'
+import { getCookie } from 'hono/cookie'
 import { edgePolicyFor, withEdgeCache } from './lib/cache'
 import { getSetting } from './lib/store'
 import { warmThemeCss } from './lib/theme'
@@ -34,11 +35,14 @@ function safeExecCtx(c: { executionCtx: any }) {
   }
 }
 
-// 1. 全站安全头 & 防 pages.dev 重复收录
+// 1. 全站安全头、HMAC 后台会话预校验 & 防 pages.dev 重复收录
 app.use('*', async (c, next) => {
   const url = new URL(c.req.url)
   const adminBase = resolveAdminPath(c.env)
   c.set('adminBase', adminBase)
+
+  const adminToken = getCookie(c, ADMIN_COOKIE) || ''
+  c.set('adminVerified', adminToken ? await verifyAdminSession(adminToken, c.env) : false)
 
   // 隐藏后台路径拦截：配了自定义 ADMIN_PATH 时，直接访问 /admin 一律 404
   if (adminBase !== '/admin' && (url.pathname === '/admin' || url.pathname.startsWith('/admin/'))) {
@@ -59,7 +63,9 @@ app.use('*', async (c, next) => {
     const headers = new Headers(res.headers)
     headers.set('Cache-Control', 'no-store')
     headers.set('X-Content-Type-Options', 'nosniff')
-    headers.set('X-Frame-Options', 'SAMEORIGIN')
+    headers.set('X-Frame-Options', 'DENY')
+    headers.set('X-Robots-Tag', 'noindex, nofollow')
+    headers.set('Referrer-Policy', 'no-referrer')
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
   }
 

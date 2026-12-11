@@ -76,7 +76,7 @@ export const Document: FC<PropsWithChildren<DocumentProps>> = ({
           <meta name="twitter:image" content={ogImg} />
 
           {schemas.map((s) => (
-            <script type="application/ld+json">{raw(JSON.stringify(s))}</script>
+            <script type="application/ld+json">{raw(JSON.stringify(s).replace(/</g, '\\u003c'))}</script>
           ))}
 
           <script>{raw(THEME_INIT_SCRIPT)}</script>

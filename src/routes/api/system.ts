@@ -12,7 +12,16 @@
 import { Hono } from 'hono'
 import type { AppConfig, Env } from '../../types'
 import { assetVersion, getWaitUntil } from '../../types'
-import { ADMIN_COOKIE, cookieJar, isAdmin, resolveAdminPassword, timingSafeEqual } from '../../lib/auth'
+import {
+  ADMIN_COOKIE,
+  ADMIN_SESSION_TTL,
+  cookieJar,
+  isAdmin,
+  resolveAdminPassword,
+  sha256Hex,
+  signAdminSession,
+  timingSafeEqual,
+} from '../../lib/auth'
 import { CORE_EDGE_PATHS, getCacheTelemetry, invalidateMemory, purgeEdgePaths } from '../../lib/cache'
 import {
   cleanupStaleData,
@@ -194,15 +203,103 @@ api.post('/ai/tag', async (c) => {
 
 // ---------------------------------------------------------------- Admin Auth & Ops Cockpit
 
+const ADMIN_LOGIN_WINDOW_MS = 15 * 60 * 1000 // 15 分钟
+const ADMIN_LOGIN_MAX_FAILS = 5
+const adminFailMap = new Map<string, { count: number; resetAt: number }>()
+
+async function checkAdminLoginRate(ip: string, env?: Env): Promise<{ blocked: boolean; retryAfterSec: number }> {
+  const nowMs = Date.now()
+  const nowSec = Math.floor(nowMs / 1000)
+  const ipHash = (await sha256Hex(`admin-login:${ip}:${env?.LIKE_SALT || ''}`)).slice(0, 24)
+
+  // L1: isolate 内存快速拦截
+  const mem = adminFailMap.get(ipHash)
+  if (mem && mem.resetAt > nowMs && mem.count >= ADMIN_LOGIN_MAX_FAILS) {
+    return { blocked: true, retryAfterSec: Math.max(1, Math.ceil((mem.resetAt - nowMs) / 1000)) }
+  }
+
+  // L2: D1 rate_limits 跨边缘节点持久化拦截
+  if (env?.DB) {
+    try {
+      const windowCutoff = nowSec - Math.floor(ADMIN_LOGIN_WINDOW_MS / 1000)
+      const row = await env.DB.prepare(
+        'SELECT count, window_start FROM rate_limits WHERE key = ? AND window_start >= ?',
+      )
+        .bind(`admin_fail:${ipHash}`, windowCutoff)
+        .first<{ count: number; window_start: number }>()
+      if (row && Number(row.count) >= ADMIN_LOGIN_MAX_FAILS) {
+        const retry = Math.max(1, Number(row.window_start) + Math.floor(ADMIN_LOGIN_WINDOW_MS / 1000) - nowSec)
+        return { blocked: true, retryAfterSec: retry }
+      }
+    } catch {
+      // D1 异常时退回 L1 内存限流，不阻断正常登录
+    }
+  }
+  return { blocked: false, retryAfterSec: 0 }
+}
+
+async function recordAdminLoginFailure(ip: string, env?: Env): Promise<void> {
+  const nowMs = Date.now()
+  const nowSec = Math.floor(nowMs / 1000)
+  const ipHash = (await sha256Hex(`admin-login:${ip}:${env?.LIKE_SALT || ''}`)).slice(0, 24)
+  const prev = adminFailMap.get(ipHash)
+  if (!prev || prev.resetAt <= nowMs) {
+    adminFailMap.set(ipHash, { count: 1, resetAt: nowMs + ADMIN_LOGIN_WINDOW_MS })
+  } else {
+    prev.count += 1
+  }
+  if (env?.DB) {
+    try {
+      const windowCutoff = nowSec - Math.floor(ADMIN_LOGIN_WINDOW_MS / 1000)
+      const key = `admin_fail:${ipHash}`
+      const existing = await env.DB.prepare('SELECT count, window_start FROM rate_limits WHERE key = ?')
+        .bind(key)
+        .first<{ count: number; window_start: number }>()
+      if (!existing || Number(existing.window_start) < windowCutoff) {
+        await env.DB.prepare(
+          'INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start',
+        )
+          .bind(key, nowSec)
+          .run()
+      } else {
+        await env.DB.prepare('UPDATE rate_limits SET count = count + 1 WHERE key = ?').bind(key).run()
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function clearAdminLoginFailures(ip: string, env?: Env): Promise<void> {
+  const ipHash = (await sha256Hex(`admin-login:${ip}:${env?.LIKE_SALT || ''}`)).slice(0, 24)
+  adminFailMap.delete(ipHash)
+  if (env?.DB) {
+    await env.DB.prepare('DELETE FROM rate_limits WHERE key = ?').bind(`admin_fail:${ipHash}`).run().catch(() => null)
+  }
+}
+
 api.post('/admin/login', async (c) => {
   const configured = resolveAdminPassword(c.env)
   if (!configured) return json({ error: 'ADMIN_PASSWORD 未配置' }, 500)
+
+  const ip = c.req.header('CF-Connecting-IP') || c.req.header('X-Forwarded-For')?.split(',')[0]?.trim() || 'unknown'
+  const rate = await checkAdminLoginRate(ip, c.env)
+  if (rate.blocked) {
+    c.header('Retry-After', String(rate.retryAfterSec))
+    return cJson(c, { error: `尝试次数过多，请 ${Math.ceil(rate.retryAfterSec / 60)} 分钟后再试` }, 429)
+  }
+
   const body = await c.req.json().catch(() => ({}))
   const password = String(body?.password || '')
   if (!password || !timingSafeEqual(password, configured)) {
+    await recordAdminLoginFailure(ip, c.env)
     return json({ error: '管理密码错误' }, 401)
   }
-  cookieJar(c).set(ADMIN_COOKIE, configured, 60 * 60 * 24 * 7)
+
+  await clearAdminLoginFailures(ip, c.env)
+  const sessionToken = await signAdminSession(c.env, ADMIN_SESSION_TTL)
+  if (!sessionToken) return json({ error: '会话签发失败' }, 500)
+  cookieJar(c).set(ADMIN_COOKIE, sessionToken, ADMIN_SESSION_TTL, 'Strict')
   return cJson(c, { ok: true })
 })
 

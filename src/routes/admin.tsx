@@ -2,11 +2,20 @@
  * 统一后台路由（支持自定义隐藏路径 ADMIN_PATH，兼容历史所有 /admin/* 书签直达对应功能模块）。
  */
 import { Hono } from 'hono'
+import { getCookie } from 'hono/cookie'
 import type { AppConfig } from '../types'
-import { ADMIN_COOKIE, cookieJar, isAdmin, resolveAdminPassword, resolveAdminPath } from '../lib/auth'
+import { ADMIN_COOKIE, cookieJar, isAdmin, resolveAdminPassword, resolveAdminPath, verifyAdminSession } from '../lib/auth'
 import { AdminConsolePage, AdminLoginPage } from '../ui/pages/admin'
 
 const admin = new Hono<AppConfig>()
+
+admin.use('*', async (c, next) => {
+  if (c.get('adminVerified') === undefined) {
+    const token = getCookie(c, ADMIN_COOKIE) || ''
+    c.set('adminVerified', token ? await verifyAdminSession(token, c.env) : false)
+  }
+  await next()
+})
 
 const TAB_ROUTES: Record<string, string> = {
   '': 'overview',
