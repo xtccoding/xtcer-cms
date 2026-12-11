@@ -6,7 +6,7 @@
 @font-face {
   font-family: 'Inter';
   font-style: normal;
-  font-display: swap;
+  font-display: fallback;
   font-weight: 100 900;
   src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
@@ -17,7 +17,7 @@
 @font-face {
   font-family: 'Inter';
   font-style: normal;
-  font-display: swap;
+  font-display: fallback;
   font-weight: 100 900;
   src: url('@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
@@ -28,7 +28,7 @@
 @font-face {
   font-family: 'Space Grotesk';
   font-style: normal;
-  font-display: swap;
+  font-display: fallback;
   font-weight: 700;
   src: url('@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
@@ -46,7 +46,7 @@
   --surface: #111318;
   --surface-2: #171a22;
   --surface-hover: #1b1f29;
-  --glass: rgba(9, 9, 11, 0.82);
+  --glass: rgba(9, 9, 11, 0.92);
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.15);
   --text: #f4f4f6;
@@ -101,7 +101,7 @@
   --surface: #ffffff;
   --surface-2: #f4f4f5;
   --surface-hover: #f8fafc;
-  --glass: rgba(250, 250, 250, 0.86);
+  --glass: rgba(250, 250, 250, 0.94);
   --border: rgba(9, 9, 11, 0.08);
   --border-strong: rgba(9, 9, 11, 0.16);
   --text: #09090b;
@@ -151,6 +151,12 @@ body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--bg);
+  background-image: radial-gradient(
+    ellipse 78% 420px at 50% -60px,
+    color-mix(in srgb, var(--primary) 11%, transparent),
+    transparent 70%
+  );
+  background-repeat: no-repeat;
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.6;
@@ -161,23 +167,12 @@ body {
   flex-direction: column;
 }
 
-.site-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(ellipse 75% 42% at 50% -10%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 68%),
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.25) 45%, transparent 80%);
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.25) 45%, transparent 80%);
-}
-
-:root.light .site-backdrop {
-  background-image:
-    radial-gradient(ellipse 75% 42% at 50% -10%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 68%),
-    radial-gradient(rgba(9, 9, 11, 0.055) 1px, transparent 1px);
+:root.light body {
+  background-image: radial-gradient(
+    ellipse 78% 420px at 50% -60px,
+    color-mix(in srgb, var(--primary) 7%, transparent),
+    transparent 70%
+  );
 }
 
 a {
@@ -226,7 +221,7 @@ button, input, textarea, select {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
-  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .xt-card-hover:hover {
@@ -236,8 +231,8 @@ button, input, textarea, select {
 }
 
 .xt-card-lift:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-strong);
+  border-color: color-mix(in srgb, var(--primary) 34%, var(--border-strong));
+  background: var(--surface-hover);
   box-shadow: var(--shadow-md);
 }
 
@@ -413,9 +408,10 @@ button, input, textarea, select {
   z-index: 80;
   height: 64px;
   background: var(--glass);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
+  transform: translateZ(0);
 }
 
 .xt-header-inner {
@@ -602,14 +598,13 @@ button, input, textarea, select {
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: all 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 .xt-account-pill:hover {
   border-color: var(--primary);
   background: var(--primary);
   color: #ffffff;
   box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--primary) 65%, transparent);
-  transform: translateY(-1px);
 }
 .xt-account-pill.active {
   background: var(--primary);
@@ -936,11 +931,9 @@ button, input, textarea, select {
 }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-@keyframes pulseDot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.82); }
+.pulse-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
 }
-.pulse-dot { animation: pulseDot 2.2s ease-in-out infinite; }
 
 @keyframes crackPop {
   0% { transform: scale(1) rotate(0deg); }
@@ -1025,17 +1018,15 @@ button, input, textarea, select {
    ============================================================================ */
 .xt-brand-svg {
   border-radius: 0.45rem;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+  transition: filter 0.18s ease;
 }
 .xt-brand:hover .xt-brand-svg {
-  transform: translateY(-1px) scale(1.04);
-  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--primary) 35%, transparent));
+  filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--primary) 35%, transparent));
 }
 
 .xt-ticker {
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg-subtle) 84%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--bg-subtle);
 }
 
 .xt-hero-card::before {
@@ -1071,10 +1062,9 @@ button, input, textarea, select {
   border-radius: var(--radius-sm);
   background: var(--bg-subtle);
   border: 1px solid var(--border);
-  transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 .xt-kpi-tile:hover {
-  transform: translateY(-1px);
   background: var(--surface-hover);
 }
 

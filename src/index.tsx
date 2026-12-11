@@ -12,6 +12,8 @@ import type { AppConfig } from './types'
 import { getWaitUntil } from './types'
 import { resolveAdminPath } from './lib/auth'
 import { edgePolicyFor, withEdgeCache } from './lib/cache'
+import { getSetting } from './lib/store'
+import { warmThemeCss } from './lib/theme'
 import contentApi from './routes/api/content'
 import communityApi from './routes/api/community'
 import accountApi from './routes/api/account'
@@ -41,6 +43,11 @@ app.use('*', async (c, next) => {
   // 隐藏后台路径拦截：配了自定义 ADMIN_PATH 时，直接访问 /admin 一律 404
   if (adminBase !== '/admin' && (url.pathname === '/admin' || url.pathname.startsWith('/admin/'))) {
     return c.text('Not Found', 404)
+  }
+
+  // 页面渲染前预热内联主题 CSS（L1 内存命中 0ms，彻底免除 /theme.css 二次请求闪烁）
+  if (c.req.method === 'GET' && !url.pathname.startsWith('/api/') && !url.pathname.endsWith('.xml')) {
+    await warmThemeCss(() => getSetting('theme', c.env))
   }
 
   // 自定义后台路径直接分发给 adminRoutes（无递归、无伪造风险）

@@ -6,6 +6,7 @@ import type { FC, PropsWithChildren } from 'hono/jsx'
 import { raw } from 'hono/html'
 import { assetVersion } from '../types'
 import { SITE_NAME, SITE_TAGLINE, SITE_URL, TOPIC_LIST } from '../lib/content'
+import { getLatestThemeCss } from '../lib/theme'
 import { BrandLogo } from './Brand'
 
 export type NavKey = 'home' | 'deals' | 'feeds' | 'posts' | 'tags' | 'topics' | 'account' | 'none'
@@ -20,7 +21,9 @@ export interface DocumentProps {
   script?: 'app' | 'admin' | 'none'
 }
 
-const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('theme');var t=s||(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');if(t==='light')document.documentElement.classList.add('light');}catch(e){}})();`
+const THEME_INIT_SCRIPT = `(function(){try{var d=document.documentElement;d.classList.add('xt-preload');var s=localStorage.getItem('theme');var t=s||(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');if(t==='light')d.classList.add('light');requestAnimationFrame(function(){requestAnimationFrame(function(){d.classList.remove('xt-preload')})});}catch(e){}})();`
+
+const CRITICAL_ANTIFLASH_CSS = `html{background:#09090b;color:#f4f4f6;color-scheme:dark}html.light{background:#fafafa;color:#09090b;color-scheme:light}html.xt-preload *,html.xt-preload *::before,html.xt-preload *::after{transition:none!important;animation:none!important}`
 
 export const Document: FC<PropsWithChildren<DocumentProps>> = ({
   title,
@@ -37,54 +40,58 @@ export const Document: FC<PropsWithChildren<DocumentProps>> = ({
   const canonical = new URL(canonicalPath, SITE_URL).href
   const ogImg = ogImage || new URL('/og-image.svg', SITE_URL).href
   const schemas = schema ? (Array.isArray(schema) ? schema : [schema]) : []
+  const inlineTheme = getLatestThemeCss()
 
   return (
-    <html lang="zh-CN">
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="48x48" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-        <title>{title}</title>
-        <meta name="description" content={desc} />
-        <link rel="canonical" href={canonical} />
-        <link rel="alternate" type="application/rss+xml" title="XTcer RSS" href="/rss.xml" />
-        <meta name="robots" content={noIndex ? 'noindex, nofollow' : 'index, follow'} />
-        <meta name="author" content={SITE_NAME} />
-        <meta name="theme-color" content="#06070a" media="(prefers-color-scheme: dark)" />
-        <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <>
+      {raw('<!DOCTYPE html>')}
+      <html lang="zh-CN">
+        <head>
+          <meta charset="UTF-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+          <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="48x48" />
+          <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+          <title>{title}</title>
+          <meta name="description" content={desc} />
+          <link rel="canonical" href={canonical} />
+          <link rel="alternate" type="application/rss+xml" title="XTcer RSS" href="/rss.xml" />
+          <meta name="robots" content={noIndex ? 'noindex, nofollow' : 'index, follow'} />
+          <meta name="author" content={SITE_NAME} />
+          <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+          <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
 
-        <meta property="og:type" content="website" />
-        <meta property="og:site_name" content={SITE_NAME} />
-        <meta property="og:title" content={title} />
-        <meta property="og:description" content={desc} />
-        <meta property="og:url" content={canonical} />
-        <meta property="og:image" content={ogImg} />
-        <meta property="og:locale" content="zh_CN" />
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content={SITE_NAME} />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content={desc} />
+          <meta property="og:url" content={canonical} />
+          <meta property="og:image" content={ogImg} />
+          <meta property="og:locale" content="zh_CN" />
 
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:site" content="@xt_cer" />
-        <meta name="twitter:title" content={title} />
-        <meta name="twitter:description" content={desc} />
-        <meta name="twitter:image" content={ogImg} />
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta name="twitter:site" content="@xt_cer" />
+          <meta name="twitter:title" content={title} />
+          <meta name="twitter:description" content={desc} />
+          <meta name="twitter:image" content={ogImg} />
 
-        {schemas.map((s) => (
-          <script type="application/ld+json">{raw(JSON.stringify(s))}</script>
-        ))}
+          {schemas.map((s) => (
+            <script type="application/ld+json">{raw(JSON.stringify(s))}</script>
+          ))}
 
-        <script>{raw(THEME_INIT_SCRIPT)}</script>
-        <link rel="stylesheet" href={`/assets/app.css?v=${ver}`} />
-        <link rel="stylesheet" href="/theme.css" />
-      </head>
-      <body>
-        <div class="site-backdrop" aria-hidden="true" />
-        <div id="toast-container" aria-live="polite" />
-        {children}
-        {script === 'app' && <script type="module" src={`/assets/app.js?v=${ver}`} />}
-        {script === 'admin' && <script type="module" src={`/assets/admin.js?v=${ver}`} />}
-      </body>
-    </html>
+          <script>{raw(THEME_INIT_SCRIPT)}</script>
+          <style>{raw(CRITICAL_ANTIFLASH_CSS)}</style>
+          <link rel="stylesheet" href={`/assets/app.css?v=${ver}`} />
+          <style id="xt-theme">{raw(inlineTheme)}</style>
+        </head>
+        <body>
+          <div id="toast-container" aria-live="polite" />
+          {children}
+          {script === 'app' && <script type="module" src={`/assets/app.js?v=${ver}`} />}
+          {script === 'admin' && <script type="module" src={`/assets/admin.js?v=${ver}`} />}
+        </body>
+      </html>
+    </>
   )
 }
 

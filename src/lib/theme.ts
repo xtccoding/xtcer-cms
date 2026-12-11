@@ -51,3 +51,27 @@ export function themeCss(theme: SiteTheme): string {
   ].join(';')
   return `html:root,html:root.light{${vars}}`
 }
+
+let cachedThemeCss = themeCss(THEME_DEFAULTS)
+let cachedThemeExpiresAt = 0
+
+export function getLatestThemeCss(): string {
+  return cachedThemeCss
+}
+
+export function setLatestThemeCss(css: string, ttlMs = 120_000): void {
+  cachedThemeCss = css
+  cachedThemeExpiresAt = Date.now() + ttlMs
+}
+
+export async function warmThemeCss(loadRaw: () => Promise<unknown>): Promise<string> {
+  if (Date.now() < cachedThemeExpiresAt) return cachedThemeCss
+  try {
+    const raw = await loadRaw()
+    setLatestThemeCss(themeCss(normalizeTheme(raw)))
+  } catch {
+    // 保持当前可用主题，避免 D1 抖动时闪烁或阻塞首屏
+    cachedThemeExpiresAt = Date.now() + 30_000
+  }
+  return cachedThemeCss
+}

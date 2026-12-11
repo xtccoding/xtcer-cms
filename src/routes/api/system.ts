@@ -29,6 +29,7 @@ import {
   upsertSetting,
 } from '../../lib/store'
 import { cJson, json } from '../../lib/http'
+import { normalizeTheme, setLatestThemeCss, themeCss } from '../../lib/theme'
 
 const api = new Hono<AppConfig>()
 
@@ -109,8 +110,11 @@ api.post('/settings', async (c) => {
   if (!body?.key || body.value === undefined) return json({ error: 'key and value are required' }, 400)
   try {
     await upsertSetting(String(body.key), body.value, c.env)
+    if (body.key === 'theme') {
+      setLatestThemeCss(themeCss(normalizeTheme(body.value)))
+    }
     const origin = new URL(c.req.url).origin
-    purgeEdgePaths(['/', '/theme.css'], origin, getWaitUntil(c))
+    purgeEdgePaths(body.key === 'theme' ? CORE_EDGE_PATHS : ['/', '/theme.css'], origin, getWaitUntil(c))
     return json({ key: body.key, value: body.value })
   } catch (e: any) {
     return json({ error: e?.message || '保存失败' }, 500)
