@@ -69,6 +69,26 @@ export const FESTIVALS: Festival[] = [
     icon: '🎁',
     keywords: ['双12', '双 12', '双十二', '12.12', '12·12'],
   },
+  {
+    id: 'christmas-newyear',
+    label: '双旦特惠',
+    slogan: '圣诞 · 元旦 · 年终收官大促',
+    start: '12-14',
+    end: '01-05',
+    accent: '#0f766e',
+    icon: '🎄',
+    keywords: ['双旦', '圣诞', 'christmas', 'xmas', '元旦', 'new year', 'newyear', '年终', 'holiday', '跨年'],
+  },
+  {
+    id: 'spring-festival',
+    label: '春节特惠',
+    slogan: '2027 新春 · 开年上云与续费钜惠',
+    start: '01-20',
+    end: '02-20',
+    accent: '#dc2626',
+    icon: '🧧',
+    keywords: ['春节', '新春', '新年', '开年', 'lunar new year', 'chinese new year', 'cny', 'spring festival'],
+  },
 ]
 
 /** 北京时间的 YYYY-MM-DD（UTC+8）。 */
