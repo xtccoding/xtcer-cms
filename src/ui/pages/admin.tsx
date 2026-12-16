@@ -58,6 +58,7 @@ export const AdminLoginPage: FC<{ adminBase: string }> = ({ adminBase }) => (
 
 const ADMIN_TABS = [
   { id: 'overview', label: '态势与运维', group: 'OPS' },
+  { id: 'hotspots', label: '点击热力', group: 'OPS' },
   { id: 'posts', label: '文章工作室', group: 'CONTENT' },
   { id: 'deals', label: '免费福利与优惠', group: 'CONTENT' },
   { id: 'feeds', label: '前沿情报流', group: 'CONTENT' },

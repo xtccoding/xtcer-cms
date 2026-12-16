@@ -188,10 +188,66 @@ export const feedback = sqliteTable(
     contact: text('contact'),
     ip_hash: text('ip_hash'),
     path: text('path'),
+    category: text('category').notNull().default('general'),
+    ticket_code: text('ticket_code'),
+    user_id: text('user_id'),
+    status: text('status').notNull().default('open'),
     handled: integer('handled').notNull().default(0),
     created_at: text('created_at').notNull().$defaultFn(() => new Date().toISOString()),
+    updated_at: text('updated_at'),
   },
-  (t) => [index('idx_feedback_created_at').on(t.created_at)],
+  (t) => [
+    index('idx_feedback_created_at').on(t.created_at),
+    uniqueIndex('idx_feedback_ticket_code').on(t.ticket_code),
+    index('idx_feedback_user_id').on(t.user_id),
+  ],
+)
+
+export const feedbackMessages = sqliteTable(
+  'feedback_messages',
+  {
+    id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+    feedback_id: text('feedback_id').notNull(),
+    sender: text('sender').notNull(),
+    body: text('body').notNull(),
+    created_at: text('created_at').notNull().$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index('idx_fb_msg_feedback').on(t.feedback_id, t.created_at)],
+)
+
+export const clickTargets = sqliteTable(
+  'click_targets',
+  {
+    day: text('day').notNull(),
+    path: text('path').notNull(),
+    target_key: text('target_key').notNull(),
+    target_kind: text('target_kind').notNull().default('link'),
+    label: text('label').notNull().default(''),
+    href: text('href'),
+    clicks: integer('clicks').notNull().default(0),
+    updated_at: text('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.day, t.path, t.target_key] }),
+    index('idx_click_targets_path_day').on(t.path, t.day),
+    index('idx_click_targets_day').on(t.day),
+  ],
+)
+
+export const clickGrid = sqliteTable(
+  'click_grid',
+  {
+    day: text('day').notNull(),
+    path: text('path').notNull(),
+    gx: integer('gx').notNull(),
+    gy: integer('gy').notNull(),
+    clicks: integer('clicks').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.day, t.path, t.gx, t.gy] }),
+    index('idx_click_grid_path_day').on(t.path, t.day),
+    index('idx_click_grid_day').on(t.day),
+  ],
 )
 
 export const comments = sqliteTable(
@@ -310,4 +366,7 @@ export type AssetRow = typeof assets.$inferSelect
 export type FileRow = typeof files.$inferSelect
 export type LinkRow = typeof links.$inferSelect
 export type FeedbackRow = typeof feedback.$inferSelect
+export type FeedbackMessageRow = typeof feedbackMessages.$inferSelect
+export type ClickTargetRow = typeof clickTargets.$inferSelect
+export type ClickGridRow = typeof clickGrid.$inferSelect
 export type SettingRow = typeof siteSettings.$inferSelect

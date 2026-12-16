@@ -42,6 +42,9 @@ export const PostCard: FC<{ post: PostCardItem; featured?: boolean }> = ({ post,
   return (
     <a
       href={`/posts/${post.id}`}
+      data-track={`post:${post.id}`}
+      data-track-kind="post"
+      data-track-label={post.title.slice(0, 80)}
       class={`xt-card xt-card-lift flex flex-col justify-between p-5 group${featured ? ' md:col-span-2 bg-[var(--surface)]' : ''}`}
     >
       <div>
@@ -108,6 +111,9 @@ export const FeedWireRow: FC<{ feed: FeedCardItem }> = ({ feed }) => {
       target={feed.url ? '_blank' : undefined}
       rel={feed.url ? 'noopener noreferrer' : undefined}
       data-feed-type={feed.feed_type}
+      data-track={`feed:${feed.id}`}
+      data-track-kind="feed"
+      data-track-label={feed.title.slice(0, 80)}
       class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-4 py-3 hover:bg-[var(--surface-hover)] transition-colors border-b border-[var(--border)] last:border-b-0 group"
     >
       <div class="flex items-center gap-2 shrink-0">
@@ -156,7 +162,15 @@ export const FeedCard: FC<{ feed: FeedCardItem }> = ({ feed }) => {
 
       <h3 class="text-[0.94rem] font-semibold leading-snug text-[var(--text)]">
         {feed.url ? (
-          <a href={feed.url} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--primary)] transition-colors">
+          <a
+            href={feed.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-track={`feed:${feed.id}`}
+            data-track-kind="feed"
+            data-track-label={feed.title.slice(0, 80)}
+            class="hover:text-[var(--primary)] transition-colors"
+          >
             {feed.title}
           </a>
         ) : (
@@ -189,7 +203,15 @@ export const FeedCard: FC<{ feed: FeedCardItem }> = ({ feed }) => {
       <div class="mt-auto pt-2.5 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-muted)]">
         <span class="truncate">{feed.source || 'XTcer Radar'}</span>
         {feed.url && (
-          <a href={feed.url} target="_blank" rel="noopener noreferrer" class="text-[var(--primary)] hover:underline shrink-0">
+          <a
+            href={feed.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-track={`feed:${feed.id}`}
+            data-track-kind="feed"
+            data-track-label={feed.title.slice(0, 80)}
+            class="text-[var(--primary)] hover:underline shrink-0"
+          >
             原文 ↗
           </a>
         )}
@@ -275,7 +297,15 @@ export const DealCard: FC<{
       <div class="flex items-baseline justify-between gap-3">
         <h3 class="text-[1.02rem] font-semibold leading-snug text-[var(--text)] min-w-0">
           {deal.url ? (
-            <a href={deal.url} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--primary)] transition-colors">
+            <a
+              href={deal.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-track={`deal:${deal.id}`}
+              data-track-kind="deal"
+              data-track-label={`${deal.provider} · ${deal.product}`.slice(0, 80)}
+              class="hover:text-[var(--primary)] transition-colors"
+            >
               {deal.product}
             </a>
           ) : (
@@ -506,6 +536,9 @@ export const DealCard: FC<{
             href={deal.url}
             target="_blank"
             rel="noopener noreferrer"
+            data-track={`deal:${deal.id}`}
+            data-track-kind="deal"
+            data-track-label={`${deal.provider} · ${deal.product}`.slice(0, 80)}
             class={`xt-btn xt-btn-xs shrink-0 ${freebie?.isFree ? 'xt-btn-green' : 'xt-btn-primary'}`}
           >
             {freebie?.isFree ? '去领取 →' : '直达 ↗'}

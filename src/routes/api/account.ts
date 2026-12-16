@@ -19,6 +19,7 @@ import {
   toPublicUser,
 } from '../../lib/accounts'
 import { badgeInfo } from '../../data/gamification'
+import { listUserFeedbackTickets } from '../../lib/engagement'
 import { validateTarget } from '../../lib/interactions'
 import { allowRequest, cJson, json, readJson, rejectCrossOrigin } from '../../lib/http'
 
@@ -205,6 +206,16 @@ api.post('/user/redeem', async (c) => {
     return json({ ok: true, points: result.points, badge: result.badge })
   } catch {
     return json({ error: '兑换失败' }, 500)
+  }
+})
+
+api.get('/user/tickets', async (c) => {
+  const user = await resolveCurrentUser(cookieJar(c), c.env)
+  if (!user) return json({ error: 'unauthorized' }, 401)
+  try {
+    return json({ ok: true, items: await listUserFeedbackTickets(user.id, c.env) })
+  } catch (e: any) {
+    return json({ error: e?.message || 'db error' }, 500)
   }
 })
 

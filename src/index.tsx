@@ -20,6 +20,7 @@ import communityApi from './routes/api/community'
 import accountApi from './routes/api/account'
 import mediaApi from './routes/api/media'
 import systemApi from './routes/api/system'
+import engagementApi from './routes/api/engagement'
 import adminRoutes from './routes/admin'
 import pageRoutes from './routes/pages'
 import { SiteShell } from './ui/Layout'
@@ -75,6 +76,7 @@ app.use('*', async (c, next) => {
   c.res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   c.res.headers.set('X-Frame-Options', 'SAMEORIGIN')
   c.res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+  c.res.headers.set('Content-Security-Policy', "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'self'")
   if (url.hostname.endsWith('.pages.dev')) {
     c.res.headers.set('X-Robots-Tag', 'noindex, nofollow')
   }
@@ -123,6 +125,7 @@ app.route('/api', communityApi)
 app.route('/api', accountApi)
 app.route('/api', mediaApi)
 app.route('/api', systemApi)
+app.route('/api', engagementApi)
 
 // 4. 挂载管理后台
 app.route('/admin', adminRoutes)

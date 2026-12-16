@@ -9,6 +9,7 @@ import { marked } from 'marked'
 import type { AppConfig } from '../types'
 import { cookieJar } from '../lib/auth'
 import { getAccountOverview, resolveCurrentUser } from '../lib/accounts'
+import { listUserFeedbackTickets } from '../lib/engagement'
 import { safeQuery } from '../lib/cache'
 import {
   FEED_TYPES,
@@ -650,15 +651,23 @@ pages.get('/account', async (c) => {
   const user = await resolveCurrentUser(cookieJar(c), c.env)
   if (!user) return c.redirect('/login?next=/account', 302)
 
-  const [overview, dealsRes] = await Promise.all([
+  const [overview, dealsRes, ticketsRes] = await Promise.all([
     getAccountOverview(user, c.env),
     safeQuery(() => listDeals({ includeExpired: true }, c.env), [], 'account:deals'),
+    safeQuery(() => listUserFeedbackTickets(user.id, c.env), [], 'account:tickets'),
   ])
   const dealMap = new Map(dealsRes.data.map((d) => [d.id, d]))
   const favoriteDeals = overview.favoriteIds.map((id) => dealMap.get(id)).filter(Boolean).slice(0, 30)
   const claimedDeals = overview.claimIds.map((id) => dealMap.get(id)).filter(Boolean).slice(0, 30)
 
-  return c.html(<AccountPage overview={overview} favoriteDeals={favoriteDeals} claimedDeals={claimedDeals} />)
+  return c.html(
+    <AccountPage
+      overview={overview}
+      favoriteDeals={favoriteDeals}
+      claimedDeals={claimedDeals}
+      tickets={ticketsRes.data}
+    />,
+  )
 })
 
 // ---------------------------------------------------------------- Static & Share

@@ -7,7 +7,7 @@
     "build": "vite build --mode client && vite build",
     "preview": "npx wrangler pages dev dist --local --port 4321",
     "check": "tsc --noEmit",
-    "db:local": "npx wrangler d1 execute xtcer-content --local --file=database/d1-schema.sql && npx wrangler d1 execute xtcer-content --local --file=database/accounts.sql && npx wrangler d1 execute xtcer-content --local --file=database/tag-index.sql"
+    "db:local": "npx wrangler d1 execute xtcer-content --local --file=database/d1-schema.sql && npx wrangler d1 execute xtcer-content --local --file=database/accounts.sql && npx wrangler d1 execute xtcer-content --local --file=database/tag-index.sql && npx wrangler d1 execute xtcer-content --local --file=database/engagement.sql"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",

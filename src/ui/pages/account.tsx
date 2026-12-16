@@ -5,6 +5,7 @@ import type { FC } from 'hono/jsx'
 import { SiteShell } from '../Layout'
 import { AuthPanel } from '../components'
 import type { AccountOverview } from '../../lib/accounts'
+import { categoryLabel, type PrivateTicket } from '../../lib/engagement'
 import { BADGES, PLAY_MODULES, checkinPoints } from '../../data/gamification'
 import { shiftDay, siteDay } from '../../lib/http'
 
@@ -26,7 +27,8 @@ export const AccountPage: FC<{
   overview: AccountOverview
   favoriteDeals: any[]
   claimedDeals: any[]
-}> = ({ overview, favoriteDeals, claimedDeals }) => {
+  tickets?: PrivateTicket[]
+}> = ({ overview, favoriteDeals, claimedDeals, tickets = [] }) => {
   const { user } = overview
   const today = siteDay()
   const calendar = Array.from({ length: 14 }, (_, i) => {
@@ -231,6 +233,68 @@ export const AccountPage: FC<{
             )}
           </section>
         </div>
+
+        {/* Private Feedback & Admin Replies (Zero-XSS Plain Text) */}
+        <section class="xt-card p-5 space-y-3" id="tickets">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display text-base font-bold">我的反馈与站长回复</h2>
+              <p class="text-xs text-[var(--text-muted)]">仅你本人与站长可见的私密纯文本工单记录</p>
+            </div>
+            <span class="tone-pill tone-muted font-mono-xt">{tickets.length}</span>
+          </div>
+          {tickets.length === 0 ? (
+            <p class="text-xs text-[var(--text-muted)]">
+              暂无反馈记录。点击页面右下角「反馈」按钮或前往 <a href="/contact" class="text-[var(--primary)] hover:underline">联系我们</a> 提交后会自动关联到此处。
+            </p>
+          ) : (
+            <div class="divide-y divide-[var(--border)]">
+              {tickets.map((t) => (
+                <div class="py-3.5 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="tone-pill tone-blue">{categoryLabel(t.category)}</span>
+                      {t.ticket_code && (
+                        <code class="font-mono-xt text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border)]">
+                          {t.ticket_code}
+                        </code>
+                      )}
+                      {t.path && <span class="font-mono-xt text-[var(--text-muted)]">{t.path}</span>}
+                    </div>
+                    <span class={`tone-pill ${t.status === 'replied' ? 'tone-green' : t.status === 'closed' ? 'tone-muted' : 'tone-amber'}`}>
+                      {t.status === 'replied' ? '站长已回复' : t.status === 'closed' ? '已关闭' : '待回复'}
+                    </span>
+                  </div>
+
+                  <div class="fb-msg fb-msg-user">{t.message}</div>
+
+                  {t.messages.map((m) => (
+                    <div class={`fb-msg ${m.sender === 'admin' ? 'fb-msg-admin' : 'fb-msg-user'}`}>
+                      <div class="text-[11px] font-semibold mb-0.5 text-[var(--primary)]">
+                        {m.sender === 'admin' ? 'XTcer 站长' : '你的追问'}
+                      </div>
+                      <div>{m.body}</div>
+                    </div>
+                  ))}
+
+                  {t.status !== 'closed' && (
+                    <form class="acct-ticket-reply-form flex gap-2 pt-1" data-ticket-id={t.id}>
+                      <input
+                        type="text"
+                        name="reply"
+                        class="xt-input flex-1"
+                        maxlength={500}
+                        placeholder="继续纯文本追问或回复站长…"
+                        required
+                      />
+                      <button type="submit" class="xt-btn xt-btn-xs xt-btn-primary shrink-0">发送</button>
+                    </form>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Play modules */}
         <section class="xt-card p-5">

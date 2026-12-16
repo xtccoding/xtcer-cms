@@ -19,6 +19,7 @@ admin.use('*', async (c, next) => {
 
 const TAB_ROUTES: Record<string, string> = {
   '': 'overview',
+  hotspots: 'hotspots',
   dashboard: 'posts',
   new: 'posts',
   posts: 'posts',

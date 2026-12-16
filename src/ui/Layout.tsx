@@ -163,6 +163,9 @@ export const SiteHeader: FC<{ active?: NavKey }> = ({ active = 'none' }) => (
         {NAV_ITEMS.map((item) => (
           <a
             href={item.href}
+            data-track={`nav:${item.href}`}
+            data-track-kind="nav"
+            data-track-label={item.label}
             class={`xt-nav-link${active === item.key ? ' active' : ''}`}
             aria-current={active === item.key ? 'page' : undefined}
           >
@@ -334,6 +337,123 @@ export const CommandPalette: FC = () => (
   </div>
 )
 
+export const FeedbackDrawer: FC = () => (
+  <>
+    <button
+      type="button"
+      id="fb-fab"
+      class="fb-fab"
+      data-track="cta:feedback-fab"
+      data-track-kind="action"
+      data-track-label="悬浮反馈按钮"
+      aria-label="意见反馈与私信站长"
+      title="意见反馈 / 私密查回复"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <span>反馈</span>
+    </button>
+
+    <div id="fb-modal" class="cmd-modal" role="dialog" aria-modal="true" aria-label="私密反馈与站长回复通道">
+      <div class="cmd-backdrop" data-close-fb />
+      <div class="cmd-panel fb-panel">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+          <div class="flex items-center gap-2">
+            <span class="font-display font-bold text-sm">反馈与私密沟通</span>
+            <span class="tone-pill tone-green">纯文本 · 零公开面板</span>
+          </div>
+          <button type="button" class="xt-btn xt-btn-xs" data-close-fb aria-label="关闭反馈面板">关闭 ESC</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 px-4 py-2 border-b border-[var(--border)] bg-[var(--bg-subtle)]">
+          <button type="button" class="cmd-filter active" data-fb-tab="submit">提交反馈</button>
+          <button type="button" class="cmd-filter" data-fb-tab="lookup">查回复 / 追问</button>
+          <span id="fb-path-badge" class="ml-auto text-[11px] font-mono-xt text-[var(--text-muted)] truncate max-w-[180px]" />
+        </div>
+
+        {/* Tab 1: Submit Feedback */}
+        <div id="fb-pane-submit" class="p-4 space-y-3 overflow-y-auto">
+          <form id="fb-global-form" class="space-y-3">
+            <div>
+              <div class="text-xs font-medium text-[var(--text-secondary)] mb-1.5">反馈类型</div>
+              <div class="flex flex-wrap gap-1.5" id="fb-cat-group">
+                <button type="button" class="fb-cat-pill active" data-fb-cat="broken_deal">失效福利</button>
+                <button type="button" class="fb-cat-pill" data-fb-cat="bug">站点 Bug</button>
+                <button type="button" class="fb-cat-pill" data-fb-cat="suggestion">功能建议</button>
+                <button type="button" class="fb-cat-pill" data-fb-cat="request">求资源</button>
+                <button type="button" class="fb-cat-pill" data-fb-cat="contact">私信交流</button>
+                <button type="button" class="fb-cat-pill" data-fb-cat="general">其他</button>
+              </div>
+              <input type="hidden" id="fb-global-cat" value="broken_deal" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <label for="fb-global-msg" class="font-medium text-[var(--text-secondary)]">内容（纯文本，最多 500 字）</label>
+                <span id="fb-char-count" class="font-mono-xt text-[11px] text-[var(--text-muted)]">0 / 500</span>
+              </div>
+              <textarea
+                id="fb-global-msg"
+                class="xt-textarea"
+                rows={4}
+                maxlength={500}
+                placeholder="请描述失效链接、问题细节、建议或想交流的内容…"
+                required
+              />
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <input
+                type="text"
+                id="fb-global-contact"
+                class="xt-input flex-1 min-w-[180px]"
+                maxlength={128}
+                placeholder="联系方式（选填：邮箱 / Telegram / GitHub）"
+                autocomplete="off"
+              />
+              <button type="submit" id="fb-global-submit" class="xt-btn xt-btn-primary">提交反馈</button>
+            </div>
+
+            <p class="text-[11px] text-[var(--text-muted)] leading-relaxed">
+              仅纯文本存储，绝不在公开页面渲染（杜绝 XSS）。提交后将生成专属查询码用于私密查看站长回复；登录账号提交则自动同步到个人中心。
+            </p>
+            <p id="fb-global-status" class="text-xs text-[var(--text-muted)] min-h-[1rem]" role="status" aria-live="polite" />
+          </form>
+
+          <div id="fb-ticket-receipt" class="hidden p-3.5 rounded-[var(--radius-sm)] border border-[var(--green-border)] bg-[var(--green-soft)] space-y-2">
+            <div class="text-xs font-semibold text-[var(--green-text)]">已收到！请保存您的私密查询码：</div>
+            <div class="flex items-center gap-2">
+              <code id="fb-receipt-code" class="font-mono-xt text-sm font-bold px-2.5 py-1 rounded bg-[var(--surface)] border border-[var(--border)] select-all" />
+              <button type="button" id="fb-copy-code" class="xt-btn xt-btn-xs">复制查询码</button>
+              <button type="button" id="fb-open-receipt" class="xt-btn xt-btn-xs xt-btn-primary ml-auto">查看对话 →</button>
+            </div>
+          </div>
+        </div>
+
+        {/* Tab 2: Lookup Private Ticket & Follow-up */}
+        <div id="fb-pane-lookup" class="p-4 space-y-3 overflow-y-auto hidden">
+          <form id="fb-lookup-form" class="flex gap-2">
+            <input
+              type="text"
+              id="fb-lookup-code"
+              class="xt-input flex-1 font-mono-xt uppercase"
+              placeholder="输入查询码，如 XT-9K4M2-7P3Q8"
+              maxlength={20}
+              autocomplete="off"
+            />
+            <button type="submit" id="fb-lookup-btn" class="xt-btn xt-btn-primary shrink-0">查询</button>
+          </form>
+
+          <div id="fb-recent-codes" class="flex flex-wrap gap-1.5" />
+          <p id="fb-lookup-status" class="text-xs text-[var(--text-muted)] min-h-[1rem]" role="status" aria-live="polite" />
+          <div id="fb-thread-box" class="space-y-3 hidden" />
+        </div>
+      </div>
+    </div>
+  </>
+)
+
 export interface SiteShellProps extends DocumentProps {
   active?: NavKey
   degraded?: boolean
@@ -358,5 +478,6 @@ export const SiteShell: FC<PropsWithChildren<SiteShellProps>> = ({
     <main class="flex-1">{children}</main>
     <SiteFooter />
     <CommandPalette />
+    <FeedbackDrawer />
   </Document>
 )

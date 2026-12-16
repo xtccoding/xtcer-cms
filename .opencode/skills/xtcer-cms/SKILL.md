@@ -1,113 +1,125 @@
 ---
 name: xtcer-cms
-description: Operate the xtcer.cn content site — publish/manage articles (posts), manage tags, push deals/feeds, and collect information online. Use when the user asks to publish an article, write content for the site, tag posts, list/manage posts, push deals or feeds, or operate xtcer.cn content. Load whenever working in this repository.
+description: Develop, operate, and auto-deploy xtcer-cms (https://xtcer.cn) — Hono Edge SSR + Vite 6 + Tailwind v4 + Drizzle ORM on Cloudflare Pages, D1, and R2. Covers the dual-remote auto-deploy flow (local Gitea + origin GitHub -> CF Pages), loading Cloudflare credentials safely via Desktop/hm cfvault (key=xtcer), D1 quota protection, click hotspots, private zero-XSS feedback tickets, and content/admin APIs. Load whenever developing, deploying, migrating, or operating xtcer-cms or xtcer.cn.
 ---
 
-# XTCer CMS Operations
+# XTcer CMS (`xtcer.cn`) — Engineering, Ops & Auto-Deploy Skill
 
-## Site overview
+> **Fast-Learn Full Guide on LAN KB**: `curl --noproxy "*" -s "http://kb.xen/api/doc?path=runbooks/xtcer-cms-agent-guide.md"` (or `X:\kb\runbooks\xtcer-cms-agent-guide.md`)
+> **Repo**: `C:\Users\ctooc\Desktop\_projects\workspace\_infra\xtcer\xtcer-cms`
+> **Security Rule**: Never hardcode or echo plaintext passwords/tokens. Load Cloudflare keys from `cfvault` (`key="xtcer"`), and site runtime secrets from Cloudflare Pages env vars / `~/Desktop/hm/ASSETS.md`.
 
-- Live site: `https://xtcer.cn` — Astro SSR + Supabase (PostgreSQL) + Cloudflare Pages.
-- Content modules: **posts** (articles, Markdown + tags + summary + views), **deals** (cloud offers), **feeds** (8-category intel stream), **links** (nav), **files** (shared files), **gallery** (images).
-- Admin UI: `https://xtcer.cn/admin` (password protected).
-- API Base URL: `https://xtcer.cn`.
+---
 
-## Authentication
+## 1. Architecture Snapshot (v2)
 
-Two methods (either works for POST/PUT/PATCH/DELETE):
+- **Runtime**: Cloudflare Pages Advanced Mode (`dist/_worker.js`, ~500 KB), **auto-deployed** from GitHub `main` (Pages project: `xtcer`).
+- **Stack**: Hono Edge SSR + Vite 6 + Tailwind CSS v4 + Drizzle ORM; **4 prod deps only** (`hono`, `drizzle-orm`, `marked`, `aws4fetch`), zero Astro/React/external CDNs.
+- **Storage**:
+  - **D1**: `xtcer-content` (`7396e16f-a21a-491d-9852-af670b75698a`)
+  - **R2**: `xtcer-assets`, `xtcer-media` (signed with `aws4fetch`)
+- **Key Modules**:
+  - `src/index.tsx` — single edge entry, security/CSP headers, hidden `ADMIN_PATH`, L1/L2 SWR edge cache
+  - `src/lib/schema.ts` + `src/lib/store.ts` — Drizzle schema, content CRUD, `feed_tags`/`post_tags`, snapshots, diagnostics
+  - `src/lib/engagement.ts` + `src/routes/api/engagement.ts` — click hotspots (`click_targets` + `click_grid` 24×40) & private plain-text two-way feedback tickets (`feedback` + `feedback_messages`)
+  - `src/routes/api/{content,community,account,media,system,engagement}.ts` — full REST API
+  - `src/client/{app.ts,admin.ts,app.css}` — progressive enhancement + 11-module Admin Command Center
 
-1. **Cookie auth (recommended, verified):** send `Cookie: admin_auth=<ADMIN_PASSWORD>`.
-   - ADMIN_PASSWORD for this site: `ctooctooctoo`
-   - GET `/api/posts` requires the cookie (X-Feed-Key alone is rejected for GET).
-2. **X-Feed-Key header:** `X-Feed-Key: <FEED_API_KEY>` (shared Hermes + Junier key; value not stored in this repo — ask the user if needed).
+---
 
-Every request also sends `Content-Type: application/json`.
+## 2. Auto-Deploy Workflow (MANDATORY Dual-Remote Order)
 
-## Endpoints
-
-| Path | Method | Auth | Notes |
-|------|--------|------|-------|
-| `/api/posts` | GET | Cookie | Paginated list: `?page=&limit=` (max 100) → `{ data, total, page, totalPages }` |
-| `/api/posts` | POST | Cookie / Key | Create article. Body: `{ title, content, summary?, tags?[], author? }` |
-| `/api/posts/:id` | GET | Public | Article detail |
-| `/api/posts/:id` | PATCH | Cookie / Key | Update; `{ tags: [...], mode: "set"|"add"|"remove" }` for tagging; also title/content/summary |
-| `/api/posts/:id` | PUT / DELETE | Cookie / Key | Update / delete |
-| `/api/posts/batch-delete` | POST | Cookie / Key | Bulk delete: `{ ids: [...] }` (max 200 per call). -> `{ success, deleted, requested, missing[] }` |
-| `/api/posts/tags` | PATCH | Cookie / Key | Batch tag: `{ items: [{id, tags[]}], mode }` (max 100) |
-| `/api/posts/views` | POST | Public | Increment view count |
-| `/api/ai/tag` | POST | Cookie | Server-side AI tags all untagged posts (or `{id}`, or `{force:true}`) |
-| `/api/ai` | POST | Cookie | AI assistant: `{ action: "tag"|"polish"|"expand"|"summarize"|"title"|"translate-en"|"translate-zh", title?, content? }` |
-| `/api/deals/batch` | POST | Cookie / Key | Upsert deals: `{ deals: [{ provider, product, price, price_cny, config, category, region }] }` |
-| `/api/feeds/batch` | POST | Cookie / Key | Upsert feeds: `{ type, items: [{ title, url, source, summary, tags[], priority }] }` |
-| `/api/search` | GET | Public | Full-text search |
-| `/api/settings` | GET/POST | GET pub / POST auth | Site settings (banner, particles) |
-| `/api/gallery` | POST | Cookie / Key | Image upload |
-| `/api/upload` | POST | Cookie / Key | File upload |
-
-## Article workflow
-
-1. **Research** — use websearch/web tools to gather fresh, citable facts. Site focus: AI, cloud, security, dev tools, automation, monetization, crypto, productivity. Prefer recent (same-year) information.
-2. **Write** — Chinese-first content (site audience is Chinese). Markdown with `#` title, `##` sections, code blocks, lists. Length: 1500-4000 chars. Include a `summary` (~100 chars).
-3. **Tag** — 3-7 lowercase English hyphenated tags, reuse the vocabulary below. Attach `tags` in the POST body.
-4. **Publish** — `POST /api/posts` with cookie. Capture returned `id`.
-5. **Verify** — `GET /api/posts/:id` (public) or `GET /api/posts` (cookie) to confirm.
-
-### Existing tag vocabulary
-
-```
-ai, llm, chatgpt, claude, openai, huggingface, gpt, gemini, deepseek
-security, cve, vulnerability, exploit, rce, xss, zero-day
-crypto, bitcoin, ethereum, defi, airdrop, web3
-github, opensource, python, rust, typescript, go
-vps, cloud, deal, tool, devtool, productivity, api
-docker, linux, kubernetes, serverless, database, sql, redis, nginx
-astro, react, vue, nodejs, tailwind, supabase, firebase
-aws, azure, gcp, cf
-browser-use, automation, tutorial, saas, ecommerce, seo, monetization
-```
-
-## Example: publish an article (PowerShell)
+This project runs in **Auto-Deploy Mode**: pushing to GitHub `origin/main` triggers Cloudflare Pages (`xtcer`) automatically.
+However, Homelab Gitea (`local` = `git@192.168.31.203:xen/xtcer-cms.git`) mirrors to GitHub every 20 minutes and **will overwrite `origin/main` if you skip `local`**.
 
 ```powershell
-$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-$cookie = New-Object System.Net.Cookie("admin_auth","<ADMIN_PASSWORD>","/","xtcer.cn")
-$session.Cookies.Add($cookie)
-$body = @{
-  title = "文章标题"
-  content = "Markdown 正文..."
-  summary = "摘要..."
-  tags = @("ai","llm","tutorial")
-} | ConvertTo-Json -Depth 5
-Invoke-RestMethod -Uri "https://xtcer.cn/api/posts" -Method POST -WebSession $session -ContentType "application/json" -Body $body
+Set-Location C:\Users\ctooc\Desktop\_projects\workspace\_infra\xtcer\xtcer-cms
+
+# 1. Verify TypeScript & production bundle (~1.7s)
+npm run check
+npm run build
+
+# 2. Optional: apply/test local D1 migrations
+npm run db:local
+
+# 3. Commit & ALWAYS push local FIRST, then origin (triggers CF Pages auto-deploy)
+git add -A
+git commit -m "<type>(<scope>): <summary>"
+git push local main && git push origin main
+
+# 4. Verify live health after Pages build (~30-60s)
+curl.exe -s https://xtcer.cn/api/health
 ```
 
-## Example: list posts (cookie)
+---
 
+## 3. Loading Cloudflare Credentials via `Desktop/hm` (`cfvault`)
+
+Account key in `cfvault` is **`xtcer`** (`full-power`: DNS + Workers + Pages + KV + D1 + R2).
+
+- **If `cfvault` MCP is available**: call `cfvault.token(key="xtcer")` or `cfvault.r2(key="xtcer")`.
+- **In Windows PowerShell (in-memory only, never print token)**:
+  ```powershell
+  $v = Get-Content "$HOME\Desktop\hm\tools\tokenvault\vault.json" -Raw | ConvertFrom-Json
+  $acc = $v.accounts | Where-Object { $_.key -eq 'xtcer' } | Select-Object -First 1
+  $env:CLOUDFLARE_API_TOKEN  = $acc.api_token
+  $env:CLOUDFLARE_ACCOUNT_ID = $acc.account_id
+  ```
+- **From another machine (no local `hm`)**: query mesh HTTP `http://10.144.144.20:8899/token?key=xtcer` (fallback `10.144.144.2:8899`); see `https://arch.xen/docs/cfvault.md`.
+
+### Common Remote CF Ops (after loading env vars)
 ```powershell
-Invoke-RestMethod -Uri "https://xtcer.cn/api/posts?page=1&limit=20" -WebSession $session
+# Inspect latest auto-deploy status on Cloudflare Pages
+npx wrangler pages deployment list --project-name=xtcer
+
+# Run idempotent D1 schema / engagement migration remotely
+npx wrangler d1 execute xtcer-content --remote --file=database/engagement.sql
+
+# Inspect remote D1 tables
+npx wrangler d1 execute xtcer-content --remote --command="SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
 ```
 
-## Example: tag a post
+---
 
-```powershell
-$body = '{"tags":["ai","llm","openai"],"mode":"add"}'
-Invoke-RestMethod -Uri "https://xtcer.cn/api/posts/<ID>" -Method PATCH -WebSession $session -ContentType "application/json" -Body $body
-```
+## 4. Non-Negotiable Engineering Invariants
 
-## Notes / pitfalls
+1. **D1 Free-Tier Quota Protection (5M reads/day · 100k writes/day)**:
+   - Never run `LIKE '%"tag"%'` on JSON tag columns; use `feed_tags` / `post_tags`.
+   - Use materialized snapshots (`_snap:counts`, `_snap:tags`) and L1 `memoize()`.
+   - Batch client click telemetry (`sendBeacon`) into daily aggregated `click_targets` / `click_grid` upserts.
+   - On D1 error in `safeQuery`, set `X-XTcer-Degraded: 1` so degraded HTML never overwrites Edge Cache.
+2. **Idempotent SQLite/D1 Migrations**:
+   - SQLite has no `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`. Keep `.sql` files safe to re-run against pre-existing tables; add new columns on legacy tables via `PRAGMA table_info(...)` inside `ensureEngagementSchema()` (L1-memoized).
+3. **Cookie-Setting Routes**:
+   - Always return `cJson(c, ...)` (not raw `json(...)`) whenever `cookieJar(c)` sets/deletes cookies.
+4. **Zero-XSS Interactive Surfaces**:
+   - Feedback & two-way communication use **private plain-text tickets** (`XT-XXXXX-XXXXX` code or logged-in `/account`), never an open public HTML/chat panel.
+   - Public client UI must construct DOM via `document.createElement` + `textContent` (zero `innerHTML`); Admin escapes all interpolated strings with `esc()`.
+5. **Cloudflare WAF on Online Writes**:
+   - Bare Python/curl default `User-Agent` gets `403` on POST to `https://xtcer.cn/api/*`; always pass a browser `User-Agent` header for remote API writes.
 
-- `GET /api/posts` returns 401 without the cookie — do not rely on X-Feed-Key for reads.
-- `GET /api/posts` is paginated: `?page=&limit=` (limit max 100) and returns
-  `{ data, total, page, totalPages }`. **Do not fetch everything at once** — the
-  full library is ~1000 posts / ~13MB, so always page through it.
-- **Cloudflare blocks bare Python/curl-default user agents on POST.** Set a browser
-  `User-Agent` header (e.g. Chrome) or the write request returns **403 Forbidden**.
-  Reads via curl work without it; writes from Python do not.
-- Admin UI has bulk delete: checkboxes + "全选本页" + "选中 test" + "批量删除",
-  plus a "全库搜索" button that hits `/api/search` across all pages.
-- Keep tags lowercase English (site uses them for tag index pages / interlinking).
-- Do not delete posts unless explicitly asked. Only titles that are exactly
-  `test` / `测试` / `test_cookie_auth` (or start with `test_` / `test-`) are
-  safe test artifacts — articles *about* testing ("渗透测试", "自动化测试",
-  "基准测试") are real content and must NOT be deleted.
-- Draft library lives at `../../../../../_content/article/` (outside this repo) for reference material.
+---
+
+## 5. Key API Endpoints
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `GET /api/health` | Public | Health, build hash, D1 latency |
+| `POST /api/telemetry/clicks` | Same-origin + rate limit | Batched click hotspot & 24×40 grid ingestion |
+| `GET / DELETE /api/admin/hotspots` | Admin HMAC Cookie | Query (`?days=7&path=`) or clear click hotspots |
+| `POST /api/feedback` | Same-origin + rate limit | Submit plain-text feedback → returns private `ticketCode` |
+| `GET /api/feedback/ticket?code=` | Rate limit | Fetch single private thread by `XT-XXXXX-XXXXX` |
+| `POST /api/feedback/ticket/reply` | Same-origin + rate limit | User plain-text follow-up (by code or account owner) |
+| `POST /api/admin/feedback/reply` | Admin HMAC Cookie | Admin plain-text reply to private ticket |
+| `GET /api/user/tickets` | User Cookie | Logged-in user's own feedback threads |
+| `GET /api/admin/status` | Admin HMAC Cookie | D1 latency, all table counts, snapshots, cache telemetry, bindings |
+| `POST /api/admin/ops` | Admin HMAC Cookie | `rebuild_tags`, `refresh_snapshots`, `purge_cache`, `cleanup_stale`, `export_backup` |
+| `POST /api/posts`, `/api/feeds/batch`, `/api/deals/batch` | Admin Cookie or `X-Feed-Key` | Content publishing & idempotent batch ingestion |
+
+---
+
+## 6. Content Publishing Rules
+
+- Audience is Chinese: write Chinese-first Markdown articles (1500–4000 chars, ~100 char `summary`) with 3–7 lowercase English hyphenated tags (`ai`, `llm`, `security`, `cve`, `cloudflare`, `vps`, `deal`, `github`, `docker`, `typescript`, etc.).
+- Authenticate admin requests via `POST /api/admin/login` (HMAC `admin_auth` cookie) or `X-Feed-Key` header for batch ingestion.
+- Never delete real articles; only titles strictly matching `test` / `测试` / `test_*` / `test-*` are disposable test artifacts.

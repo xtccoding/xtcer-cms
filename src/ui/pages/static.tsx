@@ -120,6 +120,56 @@ export const ContactPage: FC = () => (
         </a>
       </div>
 
+      {/* Private Zero-XSS Feedback & Two-Way Ticket Box */}
+      <section class="xt-card p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display text-lg font-bold">私密反馈与站长直通车</h2>
+            <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+              纯文本双向工单：不设公开聊天/留言面板，无 HTML 富文本解析，从根源避免 XSS 风险。
+            </p>
+          </div>
+          <span class="tone-pill tone-green">纯文本私密通道</span>
+        </div>
+
+        <form id="contact-fb-form" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="contact-fb-cat" class="block text-xs font-medium text-[var(--text-secondary)] mb-1">主题分类</label>
+              <select id="contact-fb-cat" class="xt-select">
+                <option value="contact">私信交流 / 合作</option>
+                <option value="broken_deal">失效福利报告</option>
+                <option value="bug">站点 Bug 反馈</option>
+                <option value="suggestion">功能建议</option>
+                <option value="request">求免费资源 / 投稿</option>
+                <option value="general">其他</option>
+              </select>
+            </div>
+            <div>
+              <label for="contact-fb-contact" class="block text-xs font-medium text-[var(--text-secondary)] mb-1">联系方式（选填）</label>
+              <input id="contact-fb-contact" class="xt-input" maxlength={128} placeholder="邮箱 / Telegram / GitHub（可留空，凭查询码收回复）" autocomplete="off" />
+            </div>
+          </div>
+
+          <div>
+            <label for="contact-fb-msg" class="block text-xs font-medium text-[var(--text-secondary)] mb-1">消息正文（纯文本，最多 500 字）</label>
+            <textarea id="contact-fb-msg" class="xt-textarea" rows={4} maxlength={500} placeholder="写下你想反馈或沟通的内容…" required />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="submit" id="contact-fb-submit" class="xt-btn xt-btn-primary">发送私密消息</button>
+            <button type="button" class="xt-btn" data-open-fb-lookup>已有查询码？查看站长回复 →</button>
+            <span id="contact-fb-status" class="text-xs text-[var(--text-muted)]" role="status" aria-live="polite" />
+          </div>
+        </form>
+
+        <div id="contact-fb-receipt" class="hidden p-3.5 rounded-[var(--radius-sm)] border border-[var(--green-border)] bg-[var(--green-soft)] flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-[var(--green-text)]">已发送！私密查询码：</span>
+          <code id="contact-receipt-code" class="font-mono-xt font-bold px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] select-all" />
+          <button type="button" id="contact-open-thread" class="xt-btn xt-btn-xs xt-btn-primary ml-auto">查看对话</button>
+        </div>
+      </section>
+
       <section class="xt-card p-6 space-y-4">
         <h2 class="font-display text-lg font-bold">常见问题</h2>
         <div>
@@ -127,8 +177,8 @@ export const ContactPage: FC = () => (
           <p class="text-sm text-[var(--text-secondary)]">完全免费阅读，且坚持零第三方商业广告与零跨站追踪脚本。</p>
         </div>
         <div>
-          <h3 class="text-sm font-semibold mb-1">发现免费福利失效怎么办？</h3>
-          <p class="text-sm text-[var(--text-secondary)]">可直接在 <a href="/deals" class="text-[var(--primary)] hover:underline">免费福利页</a> 底部点击「提建议 / 反馈失效福利」，我们会尽快核实更新。</p>
+          <h3 class="text-sm font-semibold mb-1">发现免费福利失效或想私信交流怎么办？</h3>
+          <p class="text-sm text-[var(--text-secondary)]">在全站任意页面右下角点击「反馈」，或使用上方私密通道提交。系统会生成专属查询码用于查看站长回复（登录后也会自动同步到 <a href="/account" class="text-[var(--primary)] hover:underline">个人中心</a>）。</p>
         </div>
       </section>
     </div>

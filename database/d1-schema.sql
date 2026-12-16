@@ -142,10 +142,49 @@ CREATE TABLE IF NOT EXISTS feedback (
   contact TEXT,
   ip_hash TEXT,
   path TEXT,
+  category TEXT NOT NULL DEFAULT 'general',
+  ticket_code TEXT,
+  user_id TEXT,
+  status TEXT NOT NULL DEFAULT 'open',
   handled INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  updated_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_created_at ON feedback(created_at);
+
+CREATE TABLE IF NOT EXISTS feedback_messages (
+  id TEXT PRIMARY KEY,
+  feedback_id TEXT NOT NULL,
+  sender TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_fb_msg_feedback ON feedback_messages(feedback_id, created_at);
+
+CREATE TABLE IF NOT EXISTS click_targets (
+  day TEXT NOT NULL,
+  path TEXT NOT NULL,
+  target_key TEXT NOT NULL,
+  target_kind TEXT NOT NULL DEFAULT 'link',
+  label TEXT NOT NULL DEFAULT '',
+  href TEXT,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (day, path, target_key)
+);
+CREATE INDEX IF NOT EXISTS idx_click_targets_path_day ON click_targets(path, day);
+CREATE INDEX IF NOT EXISTS idx_click_targets_day ON click_targets(day);
+
+CREATE TABLE IF NOT EXISTS click_grid (
+  day TEXT NOT NULL,
+  path TEXT NOT NULL,
+  gx INTEGER NOT NULL,
+  gy INTEGER NOT NULL,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, path, gx, gy)
+);
+CREATE INDEX IF NOT EXISTS idx_click_grid_path_day ON click_grid(path, day);
+CREATE INDEX IF NOT EXISTS idx_click_grid_day ON click_grid(day);
 
 -- 文章评论（自建，取代 Giscus）。status: visible / hidden
 CREATE TABLE IF NOT EXISTS comments (

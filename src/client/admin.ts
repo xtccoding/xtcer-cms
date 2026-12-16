@@ -98,6 +98,7 @@ if (consoleRoot) {
 
   const TAB_TITLES: Record<string, string> = {
     overview: '态势与运维总览',
+    hotspots: '全站点击热点与 2D 坐标热力图',
     posts: '文章工作室',
     deals: '免费福利与优惠管理',
     feeds: '前沿情报流管理',
@@ -179,6 +180,7 @@ if (consoleRoot) {
 
     try {
       if (tab === 'overview') await renderOverview()
+      else if (tab === 'hotspots') await renderHotspots()
       else if (tab === 'posts') await renderPosts()
       else if (tab === 'deals') await renderDeals()
       else if (tab === 'feeds') await renderFeeds()
@@ -1012,21 +1014,31 @@ if (consoleRoot) {
   }
 
   // =========================================================================
-  // 6. COMMENTS & FEEDBACK MODERATION HUB
+  // 6. COMMENTS & PRIVATE FEEDBACK TICKET INBOX (ZERO-XSS PLAIN TEXT)
   // =========================================================================
+  const FB_CAT_MAP: Record<string, string> = {
+    broken_deal: '失效福利',
+    bug: '站点 Bug',
+    suggestion: '功能建议',
+    request: '求资源',
+    contact: '私信交流',
+    general: '其他反馈',
+  }
+
   async function renderModeration() {
     const [cmRes, fbRes] = await Promise.all([apiJson('/api/comments?all=1'), apiJson('/api/admin/feedback')])
     const comments: any[] = cmRes.comments || []
     const feedbacks: any[] = fbRes.items || []
+    const openCount = feedbacks.filter((f) => f.status === 'open').length
 
     stage.innerHTML = `
-      <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        <section class="xt-card p-5 space-y-3">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <section class="xl:col-span-5 xt-card p-5 space-y-3">
           <div class="flex items-center justify-between">
             <h2 class="font-display text-base font-bold">文章评论审核</h2>
             <span class="tone-pill tone-muted font-mono-xt">${comments.length}</span>
           </div>
-          <div class="divide-y divide-[var(--border)] max-h-[65vh] overflow-y-auto">
+          <div class="divide-y divide-[var(--border)] max-h-[70vh] overflow-y-auto">
             ${comments
               .map(
                 (c) => `
@@ -1050,29 +1062,76 @@ if (consoleRoot) {
           </div>
         </section>
 
-        <section class="xt-card p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="font-display text-base font-bold">用户反馈收件箱</h2>
-            <span class="tone-pill tone-muted font-mono-xt">${feedbacks.length}</span>
+        <section class="xl:col-span-7 xt-card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display text-base font-bold">私密反馈与双向工单收件箱</h2>
+              <p class="text-[11px] text-[var(--text-muted)]">纯文本回复，仅原提交者凭查询码或登录账号可见（绝不公开渲染）</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${openCount > 0 ? `<span class="tone-pill tone-amber font-mono-xt">待回复 ${openCount}</span>` : ''}
+              <span class="tone-pill tone-muted font-mono-xt">共 ${feedbacks.length}</span>
+            </div>
           </div>
-          <div class="divide-y divide-[var(--border)] max-h-[65vh] overflow-y-auto">
+          <div class="divide-y divide-[var(--border)] max-h-[70vh] overflow-y-auto">
             ${feedbacks
-              .map(
-                (f) => `
-              <div class="py-3 space-y-1.5">
-                <div class="flex items-center justify-between gap-2 text-xs">
-                  <span class="font-mono-xt text-[var(--text-muted)]">${fmtTime(f.created_at)} · ${esc(f.path || '/')}</span>
-                  <span class="tone-pill ${f.handled ? 'tone-green' : 'tone-amber'}">${f.handled ? '已处理' : '待处理'}</span>
+              .map((f) => {
+                const status = f.status || (f.handled ? 'replied' : 'open')
+                const stPill =
+                  status === 'closed'
+                    ? '<span class="tone-pill tone-muted">已关闭</span>'
+                    : status === 'replied'
+                      ? '<span class="tone-pill tone-green">已回复</span>'
+                      : '<span class="tone-pill tone-amber">待回复</span>'
+                const catName = FB_CAT_MAP[f.category || 'general'] || '其他反馈'
+                const msgs: any[] = Array.isArray(f.messages) ? f.messages : []
+                return `
+              <div class="py-4 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="tone-pill tone-blue">${esc(catName)}</span>
+                    ${f.ticket_code ? `<code class="font-mono-xt text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border)]">${esc(f.ticket_code)}</code>` : ''}
+                    ${f.username ? `<span class="tone-pill tone-violet">@${esc(f.username)}</span>` : ''}
+                    <span class="font-mono-xt text-[var(--text-muted)]">${fmtTime(f.created_at)} · ${esc(f.path || '/')}</span>
+                  </div>
+                  ${stPill}
                 </div>
-                <p class="text-xs text-[var(--text)] whitespace-pre-wrap">${esc(f.message)}</p>
-                ${f.contact ? `<div class="text-[11px] text-[var(--text-muted)]">联系：${esc(f.contact)}</div>` : ''}
-                <div class="flex gap-1.5">
-                  <button class="xt-btn xt-btn-xs" data-fb-toggle="${esc(f.id)}" data-fb-next="${f.handled ? '0' : '1'}">${f.handled ? '标为待处理' : '标为已处理'}</button>
-                  <button class="xt-btn xt-btn-xs xt-btn-danger" data-fb-del="${esc(f.id)}">删除</button>
+
+                <div class="fb-msg fb-msg-user">
+                  <div class="text-[11px] text-[var(--text-muted)] mb-1">用户首条留言</div>
+                  <div>${esc(f.message)}</div>
                 </div>
-              </div>`,
-              )
-              .join('') || '<div class="py-8 text-center text-xs text-[var(--text-muted)]">暂无反馈</div>'}
+
+                ${f.contact ? `<div class="text-[11px] text-[var(--text-muted)]">预留联系：${esc(f.contact)}</div>` : ''}
+
+                ${msgs
+                  .map(
+                    (m) => `
+                  <div class="fb-msg ${m.sender === 'admin' ? 'fb-msg-admin' : 'fb-msg-user'}">
+                    <div class="flex items-center justify-between text-[11px] mb-1">
+                      <strong class="${m.sender === 'admin' ? 'text-[var(--primary)]' : 'text-[var(--text-secondary)]'}">${m.sender === 'admin' ? '站长回复' : '用户追问'}</strong>
+                      <span class="font-mono-xt text-[var(--text-muted)]">${fmtTime(m.created_at)}</span>
+                    </div>
+                    <div>${esc(m.body)}</div>
+                  </div>`,
+                  )
+                  .join('')}
+
+                <form class="flex flex-wrap gap-2 pt-1" data-fb-reply-form="${esc(f.id)}">
+                  <input
+                    type="text"
+                    name="reply"
+                    class="xt-input flex-1 min-w-[200px]"
+                    maxlength="800"
+                    placeholder="输入纯文本回复给用户…"
+                  />
+                  <button type="submit" class="xt-btn xt-btn-xs xt-btn-primary">发送回复</button>
+                  <button type="button" class="xt-btn xt-btn-xs" data-fb-status="${esc(f.id)}" data-fb-next="${status === 'closed' ? 'open' : 'closed'}">${status === 'closed' ? '重新打开' : '关闭对话'}</button>
+                  <button type="button" class="xt-btn xt-btn-xs xt-btn-danger" data-fb-del="${esc(f.id)}">删除</button>
+                </form>
+              </div>`
+              })
+              .join('') || '<div class="py-8 text-center text-xs text-[var(--text-muted)]">暂无用户反馈</div>'}
           </div>
         </section>
       </div>
@@ -1093,16 +1152,40 @@ if (consoleRoot) {
         renderModeration()
       })
     })
-    stage.querySelectorAll<HTMLButtonElement>('[data-fb-toggle]').forEach((b) => {
+    stage.querySelectorAll<HTMLFormElement>('[data-fb-reply-form]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault()
+        const id = form.dataset.fbReplyForm || ''
+        const input = form.querySelector<HTMLInputElement>('input[name="reply"]')
+        const message = input?.value.trim() || ''
+        if (!id || !message) return
+        try {
+          await apiJson('/api/admin/feedback/reply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, message }),
+          })
+          toast('已回复用户', 'ok')
+          renderModeration()
+        } catch (err: any) {
+          toast(err?.message || '回复失败', 'err')
+        }
+      })
+    })
+    stage.querySelectorAll<HTMLButtonElement>('[data-fb-status]').forEach((b) => {
       b.addEventListener('click', async () => {
-        await apiJson('/api/admin/feedback', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.fbToggle, handled: b.dataset.fbNext === '1' }) })
-        toast('反馈状态已更新', 'ok')
+        await apiJson('/api/admin/feedback', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: b.dataset.fbStatus, status: b.dataset.fbNext }),
+        })
+        toast('工单状态已更新', 'ok')
         renderModeration()
       })
     })
     stage.querySelectorAll<HTMLButtonElement>('[data-fb-del]').forEach((b) => {
       b.addEventListener('click', async () => {
-        if (!confirm('删除该反馈？')) return
+        if (!confirm('删除该反馈及全部对话记录？')) return
         await apiJson(`/api/admin/feedback?id=${encodeURIComponent(b.dataset.fbDel!)}`, { method: 'DELETE' })
         toast('已删除反馈', 'ok')
         renderModeration()
@@ -1500,6 +1583,288 @@ if (consoleRoot) {
         }),
       })
       toast('首页文案已更新', 'ok')
+    })
+  }
+
+  // =========================================================================
+  // 1B. CLICK HOTSPOTS & 2D COORDINATE HEATMAP
+  // =========================================================================
+  let hotspotDays = 7
+  let hotspotPath = ''
+
+  const KIND_LABELS: Record<string, { label: string; tone: string }> = {
+    deal: { label: '福利', tone: 'tone-green' },
+    feed: { label: '情报', tone: 'tone-blue' },
+    post: { label: '文章', tone: 'tone-violet' },
+    nav: { label: '导航', tone: 'tone-amber' },
+    action: { label: '交互', tone: 'tone-blue' },
+    link: { label: '链接', tone: 'tone-muted' },
+    other: { label: '其他', tone: 'tone-muted' },
+  }
+
+  function heatColor(ratio: number): string {
+    if (ratio <= 0) return 'transparent'
+    if (ratio < 0.25) return `rgba(59, 130, 246, ${(0.22 + ratio * 1.4).toFixed(2)})`
+    if (ratio < 0.55) return `rgba(6, 182, 212, ${(0.45 + (ratio - 0.25) * 1.1).toFixed(2)})`
+    if (ratio < 0.8) return `rgba(245, 158, 11, ${(0.65 + (ratio - 0.55) * 0.9).toFixed(2)})`
+    return `rgba(239, 68, 68, ${(0.82 + (ratio - 0.8) * 0.9).toFixed(2)})`
+  }
+
+  async function renderHotspots() {
+    const params = new URLSearchParams({ days: String(hotspotDays) })
+    if (hotspotPath) params.set('path', hotspotPath)
+    const data = await apiJson(`/api/admin/hotspots?${params.toString()}`)
+    const sum = data.summary || {}
+    const daily: Array<{ day: string; clicks: number }> = data.daily || []
+    const paths: Array<{ path: string; clicks: number }> = data.paths || []
+    const topTargets: Array<any> = data.topTargets || []
+    const kindBreakdown: Array<{ kind: string; clicks: number }> = data.kindBreakdown || []
+    const grid = data.grid || { path: '/', cols: 24, rows: 40, maxClicks: 0, cells: [] }
+
+    const maxDaily = daily.reduce((m, d) => (d.clicks > m ? d.clicks : m), 1)
+    const maxTarget = topTargets.reduce((m, t) => (t.clicks > m ? t.clicks : m), 1)
+    const maxPath = paths.reduce((m, p) => (p.clicks > m ? p.clicks : m), 1)
+    const totalKind = kindBreakdown.reduce((s, k) => s + k.clicks, 0) || 1
+
+    const cellMap = new Map<string, number>()
+    for (const c of grid.cells || []) cellMap.set(`${c.gx}:${c.gy}`, Number(c.clicks || 0))
+
+    let gridCellsHtml = ''
+    for (let gy = 0; gy < grid.rows; gy++) {
+      for (let gx = 0; gx < grid.cols; gx++) {
+        const cnt = cellMap.get(`${gx}:${gy}`) || 0
+        const ratio = grid.maxClicks > 0 ? cnt / grid.maxClicks : 0
+        const bg = heatColor(ratio)
+        gridCellsHtml += `<div class="hs-cell" data-gx="${gx}" data-gy="${gy}" data-cnt="${cnt}" style="background:${bg}" title="X:${Math.round((gx / grid.cols) * 100)}% Y:${Math.round((gy / grid.rows) * 100)}% · ${cnt} 次"></div>`
+      }
+    }
+
+    stage.innerHTML = `
+      <div class="xt-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${[1, 7, 30, 90]
+            .map(
+              (d) =>
+                `<button type="button" class="xt-btn xt-btn-xs ${hotspotDays === d ? 'xt-btn-primary' : ''}" data-hs-days="${d}">${d === 1 ? '今天' : `近 ${d} 天`}</button>`,
+            )
+            .join('')}
+          <select id="hs-path-select" class="xt-select ml-1" style="width:auto;min-width:170px">
+            <option value="">全部页面（汇总）</option>
+            ${paths
+              .map(
+                (p) =>
+                  `<option value="${esc(p.path)}" ${hotspotPath === p.path ? 'selected' : ''}>${esc(p.path)} (${p.clicks})</option>`,
+              )
+              .join('')}
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-mono-xt text-[var(--text-muted)]">${esc(sum.sinceDay || '')} ~ ${esc(sum.today || '')}</span>
+          <button type="button" id="hs-clear-btn" class="xt-btn xt-btn-xs xt-btn-danger">清空热力数据</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="xt-card p-4">
+          <div class="text-xs text-[var(--text-muted)]">统计周期总点击</div>
+          <div class="font-display text-2xl font-bold mt-1 tabular-nums text-[var(--primary)]">${sum.totalClicks ?? 0}</div>
+          <div class="text-[11px] text-[var(--text-muted)] mt-1">${hotspotPath ? esc(hotspotPath) : '全站汇总'}</div>
+        </div>
+        <div class="xt-card p-4">
+          <div class="text-xs text-[var(--text-muted)]">活跃页面数</div>
+          <div class="font-display text-2xl font-bold mt-1 tabular-nums">${sum.activePaths ?? 0}</div>
+          <div class="text-[11px] text-[var(--text-muted)] mt-1">按规范路由聚合</div>
+        </div>
+        <div class="xt-card p-4">
+          <div class="text-xs text-[var(--text-muted)]">热点元素数</div>
+          <div class="font-display text-2xl font-bold mt-1 tabular-nums text-[var(--green-text)]">${sum.trackedTargets ?? 0}</div>
+          <div class="text-[11px] text-[var(--text-muted)] mt-1">Top 60 交互目标</div>
+        </div>
+        <div class="xt-card p-4">
+          <div class="text-xs text-[var(--text-muted)]">2D 峰值格密度</div>
+          <div class="font-display text-2xl font-bold mt-1 tabular-nums text-[var(--orange-text)]">${sum.maxCellClicks ?? 0}</div>
+          <div class="text-[11px] font-mono-xt text-[var(--text-muted)] mt-1">${esc(grid.path)} (${grid.cols}×${grid.rows})</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <!-- Left: Daily Trend + 2D Heatmap Grid -->
+        <div class="xl:col-span-7 space-y-5">
+          <section class="xt-card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-display text-base font-bold">每日点击趋势</h2>
+              <span class="text-xs font-mono-xt text-[var(--text-muted)]">按东八区日期聚合</span>
+            </div>
+            <div class="flex items-end gap-1.5 h-28 pt-2">
+              ${daily
+                .map((d) => {
+                  const pct = d.clicks > 0 ? Math.max(6, Math.round((d.clicks / maxDaily) * 100)) : 2
+                  return `<div class="flex-1 flex flex-col items-center justify-end h-full group" title="${esc(d.day)}：${d.clicks} 次点击">
+                    <div class="w-full rounded-t transition-opacity ${d.clicks > 0 ? 'bg-[var(--primary)] opacity-85 group-hover:opacity-100' : 'bg-[var(--border)] opacity-50'}" style="height:${pct}%"></div>
+                    <span class="text-[9px] font-mono-xt text-[var(--text-muted)] mt-1 truncate max-w-full">${esc(d.day.slice(5))}</span>
+                  </div>`
+                })
+                .join('')}
+            </div>
+          </section>
+
+          <section class="xt-card p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="font-display text-base font-bold">2D 页面坐标热力图 · <span class="font-mono-xt text-[var(--primary)]">${esc(grid.path)}</span></h2>
+                <p class="text-xs text-[var(--text-muted)]">归一化 24×40 页面坐标网格（悬停格子查看精确位置与点击量）</p>
+              </div>
+              <span id="hs-grid-readout" class="tone-pill tone-muted font-mono-xt">悬停查看坐标</span>
+            </div>
+            <div class="relative rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] overflow-hidden">
+              <div class="hs-zone-line" style="top:10%"><span>导航 10%</span></div>
+              <div class="hs-zone-line" style="top:30%"><span>首屏 30%</span></div>
+              <div class="hs-zone-line" style="top:80%"><span>页脚 80%</span></div>
+              <div id="hs-grid-board" class="grid" style="grid-template-columns:repeat(${grid.cols},minmax(0,1fr));aspect-ratio:24/32;">
+                ${gridCellsHtml}
+              </div>
+            </div>
+            <div class="flex items-center justify-between mt-2.5 text-[11px] text-[var(--text-muted)]">
+              <span>低热 → 高热</span>
+              <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(59,130,246,0.45)"></span>
+                <span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(6,182,212,0.68)"></span>
+                <span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(245,158,11,0.8)"></span>
+                <span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(239,68,68,0.92)"></span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right: Page Breakdown & Target Kind Distribution -->
+        <div class="xl:col-span-5 space-y-5">
+          <section class="xt-card p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display text-base font-bold">页面点击排行</h2>
+              <span class="tone-pill tone-muted font-mono-xt">${paths.length}</span>
+            </div>
+            <div class="space-y-2 max-h-72 overflow-y-auto">
+              ${paths
+                .map((p) => {
+                  const pct = Math.max(4, Math.round((p.clicks / maxPath) * 100))
+                  const active = hotspotPath === p.path
+                  return `<button type="button" class="w-full text-left p-2 rounded-[var(--radius-sm)] border ${active ? 'border-[var(--primary)] bg-[var(--surface-hover)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:bg-[var(--surface-hover)]'} transition-colors" data-hs-pick-path="${esc(p.path)}">
+                    <div class="flex items-center justify-between text-xs mb-1">
+                      <span class="font-mono-xt font-semibold truncate">${esc(p.path)}</span>
+                      <span class="font-mono-xt text-[var(--primary)] shrink-0 ml-2">${p.clicks}</span>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
+                      <div class="h-full bg-[var(--primary)] rounded-full" style="width:${pct}%"></div>
+                    </div>
+                  </button>`
+                })
+                .join('') || '<div class="py-8 text-center text-xs text-[var(--text-muted)]">暂无页面点击数据，前台点击交互后自动汇聚</div>'}
+            </div>
+          </section>
+
+          <section class="xt-card p-5 space-y-3">
+            <h2 class="font-display text-base font-bold">交互类型占比</h2>
+            <div class="space-y-2.5">
+              ${kindBreakdown
+                .map((k) => {
+                  const meta = KIND_LABELS[k.kind] || { label: k.kind, tone: 'tone-muted' }
+                  const pct = Math.round((k.clicks / totalKind) * 100)
+                  return `<div class="space-y-1">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="tone-pill ${meta.tone}">${esc(meta.label)}</span>
+                      <span class="font-mono-xt text-[var(--text-secondary)]">${k.clicks} (${pct}%)</span>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
+                      <div class="h-full bg-[var(--primary)] rounded-full" style="width:${Math.max(3, pct)}%"></div>
+                    </div>
+                  </div>`
+                })
+                .join('') || '<div class="py-6 text-center text-xs text-[var(--text-muted)]">暂无类型数据</div>'}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Top Clicked Elements Table -->
+      <section class="xt-card overflow-x-auto">
+        <div class="p-4 border-b border-[var(--border)] flex items-center justify-between">
+          <div>
+            <h2 class="font-display text-base font-bold">热门点击元素 TOP 60</h2>
+            <p class="text-xs text-[var(--text-muted)]">精确追踪最受关注的免费福利、情报条目、文章卡片与导航按钮</p>
+          </div>
+          <span class="tone-pill tone-muted font-mono-xt">${topTargets.length} 项</span>
+        </div>
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+              <th class="p-3 text-left w-10">#</th>
+              <th class="p-3 text-left w-20">类型</th>
+              <th class="p-3 text-left">元素标签 / Key</th>
+              <th class="p-3 text-left w-36">所在页面</th>
+              <th class="p-3 text-right w-40">点击次数</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border)]">
+            ${topTargets
+              .map((t, i) => {
+                const meta = KIND_LABELS[t.target_kind] || { label: t.target_kind, tone: 'tone-muted' }
+                const pct = Math.max(4, Math.round((t.clicks / maxTarget) * 100))
+                const safeHref = t.href && (/^https?:\/\//i.test(t.href) || (t.href.startsWith('/') && !t.href.startsWith('//'))) ? t.href : ''
+                return `<tr class="hover:bg-[var(--surface-hover)]">
+                  <td class="p-3 font-mono-xt text-[var(--text-muted)]">${i + 1}</td>
+                  <td class="p-3"><span class="tone-pill ${meta.tone}">${esc(meta.label)}</span></td>
+                  <td class="p-3">
+                    <div class="font-medium text-[var(--text)]">${esc(t.label || t.target_key)}</div>
+                    <div class="text-[11px] font-mono-xt text-[var(--text-muted)] truncate max-w-md">
+                      ${esc(t.target_key)}${safeHref ? ` · <a href="${esc(safeHref)}" target="_blank" rel="noopener noreferrer" class="text-[var(--primary)] hover:underline">${esc(safeHref)}</a>` : ''}
+                    </div>
+                  </td>
+                  <td class="p-3 font-mono-xt text-[var(--text-secondary)]">${esc(t.path)}</td>
+                  <td class="p-3 text-right">
+                    <div class="font-mono-xt font-bold text-[var(--text)]">${t.clicks}</div>
+                    <div class="h-1.5 mt-1 rounded-full bg-[var(--border)] overflow-hidden">
+                      <div class="h-full bg-[var(--green)] rounded-full" style="width:${pct}%"></div>
+                    </div>
+                  </td>
+                </tr>`
+              })
+              .join('') || '<tr><td colspan="5" class="p-8 text-center text-[var(--text-muted)]">暂无热点元素记录</td></tr>'}
+          </tbody>
+        </table>
+      </section>
+    `
+
+    stage.querySelectorAll<HTMLButtonElement>('[data-hs-days]').forEach((b) => {
+      b.addEventListener('click', () => {
+        hotspotDays = Number(b.dataset.hsDays || '7')
+        renderHotspots()
+      })
+    })
+    document.getElementById('hs-path-select')?.addEventListener('change', (e) => {
+      hotspotPath = (e.target as HTMLSelectElement).value
+      renderHotspots()
+    })
+    stage.querySelectorAll<HTMLButtonElement>('[data-hs-pick-path]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const picked = b.dataset.hsPickPath || ''
+        hotspotPath = hotspotPath === picked ? '' : picked
+        renderHotspots()
+      })
+    })
+    const readout = document.getElementById('hs-grid-readout')
+    document.getElementById('hs-grid-board')?.addEventListener('mouseover', (e) => {
+      const cell = (e.target as HTMLElement)?.closest<HTMLElement>('.hs-cell')
+      if (!cell || !readout) return
+      const gx = Number(cell.dataset.gx || '0')
+      const gy = Number(cell.dataset.gy || '0')
+      const cnt = Number(cell.dataset.cnt || '0')
+      readout.textContent = `X ${Math.round(((gx + 0.5) / grid.cols) * 100)}% · Y ${Math.round(((gy + 0.5) / grid.rows) * 100)}% · ${cnt} 次`
+    })
+    document.getElementById('hs-clear-btn')?.addEventListener('click', async () => {
+      if (!confirm('确认清空全部点击热力统计数据？此操作不可撤销。')) return
+      const r = await apiJson('/api/admin/hotspots?all=1', { method: 'DELETE' })
+      toast(`已清空 ${r.targetsRemoved || 0} 条热点 + ${r.gridRemoved || 0} 个热力格`, 'ok')
+      renderHotspots()
     })
   }
 

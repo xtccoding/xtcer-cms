@@ -1211,6 +1211,9 @@ export async function getSiteDiagnostics(env?: Env) {
     links: null,
     comments: null,
     feedback: null,
+    feedback_messages: null,
+    click_targets: null,
+    click_grid: null,
     users: null,
     assets: null,
     files: null,
@@ -1321,18 +1324,23 @@ export async function rebuildTagIndex(env?: Env) {
   return { feedTags: ft ?? 0, postTags: pt ?? 0, distinctTags: snap.tags.length }
 }
 
-/** 清理过期会话与旧限流桶。 */
+/** 清理过期会话、旧限流桶与 90 天前点击热力数据。 */
 export async function cleanupStaleData(env?: Env) {
   const d1 = getD1(env)
   const now = nowIso()
   const cutoffSec = Math.floor(Date.now() / 1000) - 86_400
-  const [sessions, limits] = await Promise.all([
+  const cutoffDay = new Date(Date.now() - 90 * 86_400_000 + 8 * 3600_000).toISOString().slice(0, 10)
+  const [sessions, limits, ct, cg] = await Promise.all([
     d1.prepare('DELETE FROM user_sessions WHERE expires_at < ?').bind(now).run().catch(() => null),
     d1.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(cutoffSec).run().catch(() => null),
+    d1.prepare('DELETE FROM click_targets WHERE day < ?').bind(cutoffDay).run().catch(() => null),
+    d1.prepare('DELETE FROM click_grid WHERE day < ?').bind(cutoffDay).run().catch(() => null),
   ])
   return {
     sessionsRemoved: Number(sessions?.meta?.changes ?? 0),
     rateLimitsRemoved: Number(limits?.meta?.changes ?? 0),
+    hotspotTargetsRemoved: Number(ct?.meta?.changes ?? 0),
+    hotspotGridRemoved: Number(cg?.meta?.changes ?? 0),
   }
 }
 
