@@ -48,7 +48,7 @@ export const Document: FC<PropsWithChildren<DocumentProps>> = ({
       <html lang="zh-CN">
         <head>
           <meta charset="UTF-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
           <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
           <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="48x48" />
           <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -459,6 +459,34 @@ export interface SiteShellProps extends DocumentProps {
   degraded?: boolean
 }
 
+export const MobileTabBar: FC<{ active?: NavKey }> = ({ active = 'none' }) => (
+  <nav class="xt-mobile-tabbar" aria-label="移动端底部导航">
+    <a href="/" class={`xt-mtb${active === 'home' ? ' active' : ''}`} aria-current={active === 'home' ? 'page' : undefined}>
+      <NavIcon name="home" />
+      <span>首页</span>
+    </a>
+    <a href="/deals" class={`xt-mtb${active === 'deals' ? ' active' : ''}`} aria-current={active === 'deals' ? 'page' : undefined}>
+      <NavIcon name="deals" />
+      <span>福利</span>
+    </a>
+    <a href="/feeds" class={`xt-mtb${active === 'feeds' ? ' active' : ''}`} aria-current={active === 'feeds' ? 'page' : undefined}>
+      <NavIcon name="feeds" />
+      <span>情报</span>
+    </a>
+    <a href="/posts" class={`xt-mtb${active === 'posts' ? ' active' : ''}`} aria-current={active === 'posts' ? 'page' : undefined}>
+      <NavIcon name="posts" />
+      <span>文章</span>
+    </a>
+    <a href="/account" class={`xt-mtb${active === 'account' ? ' active' : ''}`} aria-current={active === 'account' ? 'page' : undefined}>
+      <svg class="xt-nav-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+        <circle cx="12" cy="7" r="4" />
+      </svg>
+      <span>我的</span>
+    </a>
+  </nav>
+)
+
 export const SiteShell: FC<PropsWithChildren<SiteShellProps>> = ({
   active = 'none',
   degraded = false,
@@ -477,6 +505,7 @@ export const SiteShell: FC<PropsWithChildren<SiteShellProps>> = ({
     )}
     <main class="flex-1">{children}</main>
     <SiteFooter />
+    <MobileTabBar active={active} />
     <CommandPalette />
     <FeedbackDrawer />
   </Document>

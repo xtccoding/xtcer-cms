@@ -1264,6 +1264,117 @@ button, input, textarea, select {
   border-radius: 4px;
 }
 
+/* ============================================================================
+   Mobile-First Thumb Navigation & Bottom Sheet Ergonomics (<= 768px)
+   ============================================================================ */
+.xt-mobile-tabbar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .xt-header {
+    height: auto;
+    min-height: 54px;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .xt-header-inner {
+    min-height: 54px;
+    gap: 0.5rem;
+  }
+  .xt-icon-btn,
+  .xt-search-trigger {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  .xt-btn {
+    min-height: 42px;
+  }
+  .xt-btn-sm {
+    min-height: 36px;
+  }
+  .xt-input,
+  .xt-textarea,
+  .xt-select,
+  #cmd-input {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+  .fb-cat-pill,
+  .home-filter-tab,
+  .cmd-filter {
+    min-height: 36px;
+    padding: 0.35rem 0.78rem;
+  }
+  .xt-mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 85;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: var(--glass);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+  }
+  .xt-mtb {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    border-radius: 10px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    transition: color 0.14s ease, background-color 0.14s ease;
+  }
+  .xt-mtb .xt-nav-ico {
+    width: 18px;
+    height: 18px;
+  }
+  .xt-mtb.active {
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 13%, transparent);
+  }
+  footer {
+    padding-bottom: calc(4.2rem + env(safe-area-inset-bottom, 0px));
+  }
+  .fb-fab {
+    right: 0.75rem;
+    bottom: calc(4.35rem + env(safe-area-inset-bottom, 0px));
+    height: 2.5rem;
+    padding: 0 0.85rem;
+    font-size: 0.8rem;
+  }
+  .cmd-modal {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  .cmd-panel,
+  .fb-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 88dvh !important;
+    border-radius: 20px 20px 0 0 !important;
+    border-bottom: 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    margin: 0 !important;
+  }
+  .cmd-foot {
+    display: none;
+  }
+  .prose pre,
+  .prose table {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
