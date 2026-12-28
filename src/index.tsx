@@ -12,7 +12,7 @@ import type { AppConfig } from './types'
 import { getWaitUntil } from './types'
 import { ADMIN_COOKIE, resolveAdminPath, verifyAdminSession } from './lib/auth'
 import { getCookie } from 'hono/cookie'
-import { edgePolicyFor, withEdgeCache } from './lib/cache'
+import { edgePolicyFor, needsCanonicalQueryRedirect, normalizeCacheUrl, withEdgeCache } from './lib/cache'
 import { getSetting } from './lib/store'
 import { warmThemeCss } from './lib/theme'
 import contentApi from './routes/api/content'
@@ -39,6 +39,28 @@ function safeExecCtx(c: { executionCtx: any }) {
 // 1. 全站安全头、HMAC 后台会话预校验 & 防 pages.dev 重复收录
 app.use('*', async (c, next) => {
   const url = new URL(c.req.url)
+  // 最先拦截非法/垃圾查询参数组合并 301 归一（缓存 1 小时，零 D1 SQL、零鉴权开销）
+  if (
+    c.req.method === 'GET' &&
+    (url.pathname === '/posts' || url.pathname === '/feeds' || url.pathname === '/deals') &&
+    needsCanonicalQueryRedirect(url)
+  ) {
+    const canonical = new URL(normalizeCacheUrl(url))
+    return new Response(null, {
+      status: 301,
+      headers: { Location: canonical.pathname + canonical.search, 'Cache-Control': 'public, max-age=3600' },
+    })
+  }
+  // 前置爬虫拦截（零 D1、可缓存 1h）：已知高耗 AI 爬虫 ShapBot，以及公开页面上的完全空 UA 脚本
+  if (c.req.method === 'GET') {
+    const rawUa = c.req.header('User-Agent') || ''
+    if (/shapbot/i.test(rawUa) || (!url.pathname.startsWith('/api/') && rawUa.trim() === '')) {
+      return new Response('Forbidden', {
+        status: 403,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+      })
+    }
+  }
   const adminBase = resolveAdminPath(c.env)
   c.set('adminBase', adminBase)
 
@@ -90,7 +112,11 @@ app.use('*', async (c, next) => {
   }
   const url = new URL(c.req.url)
   const policy = edgePolicyFor(url.pathname)
-  if (!policy) {
+  const bypassSharedCache =
+    url.searchParams.get('all') === '1' ||
+    url.searchParams.has('include_expired') ||
+    Boolean(c.req.header('Cookie'))
+  if (!policy || bypassSharedCache) {
     await next()
     if (!c.res.headers.has('Cache-Control')) {
       c.res.headers.set('Cache-Control', 'no-store')

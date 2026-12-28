@@ -11,11 +11,14 @@ import { assetVersion } from '../types'
 interface CacheEntry<T> {
   value: T
   expiresAt: number
+  /** Stale-If-Error 兜底保留截止时间：过期后仍保留 24h，D1 报错时回退最后一份好数据 */
+  staleUntil: number
 }
 
 const memStore = new Map<string, CacheEntry<unknown>>()
 const inFlight = new Map<string, Promise<unknown>>()
 const MAX_MEM_ENTRIES = 512
+const STALE_RETAIN_MS = 24 * 3600 * 1000
 
 const stats = {
   memHits: 0,
@@ -38,7 +41,7 @@ function pruneMemStore() {
   if (memStore.size <= MAX_MEM_ENTRIES) return
   const now = Date.now()
   for (const [k, v] of memStore) {
-    if (v.expiresAt <= now) memStore.delete(k)
+    if (v.staleUntil <= now) memStore.delete(k)
   }
   while (memStore.size > MAX_MEM_ENTRIES) {
     const oldest = memStore.keys().next().value
@@ -65,9 +68,19 @@ export async function memoize<T>(
   stats.memMisses++
   const promise = loader()
     .then((value) => {
-      memStore.set(key, { value, expiresAt: Date.now() + ttlMs })
+      const t = Date.now()
+      memStore.set(key, { value, expiresAt: t + ttlMs, staleUntil: t + Math.max(ttlMs, STALE_RETAIN_MS) })
       pruneMemStore()
       return value
+    })
+    .catch((err) => {
+      // Stale-If-Error：D1 抖动或超限时回退最后一份成功结果，绝不把空兜底写进缓存
+      const stale = memStore.get(key)
+      if (stale && stale.staleUntil > Date.now()) {
+        stats.edgeStaleHits++
+        return stale.value as T
+      }
+      throw err
     })
     .finally(() => {
       inFlight.delete(key)
@@ -98,7 +111,38 @@ const ALLOWED_QUERY_PARAMS: Array<{ match: (path: string) => boolean; params: re
   { match: (p) => p === '/feeds', params: ['type', 'page'] },
   { match: (p) => p === '/deals', params: ['view', 'sort', 'f', 'cat', 'page'] },
   { match: (p) => p === '/api/search', params: ['q', 'type', 'page', 'limit', 'sort', 'order', 'format'] },
+  { match: (p) => p === '/api/deals', params: ['category', 'region'] },
+  { match: (p) => p === '/api/feeds', params: ['type', 'priority', 'limit'] },
+  { match: (p) => p === '/api/likes', params: [] },
+  { match: (p) => p === '/api/comments', params: ['post'] },
 ]
+
+function isCanonicalParamValue(key: string, val: string): boolean {
+  if (!val) return false
+  switch (key) {
+    case 'page':
+      return /^[1-9]\d{0,2}$/.test(val) && Number(val) <= 200
+    case 'limit':
+      return /^[1-9]\d{0,2}$/.test(val) && Number(val) <= 120
+    case 'post':
+      return /^[0-9a-fA-F-]{32,36}$/.test(val)
+    case 'q':
+      return val.length >= 2 && val.length <= 60 && !/[<>\\"'`]/.test(val)
+    case 'cat':
+      return val === 'reference' || /^[a-zA-Z0-9-]{1,32}$/.test(val)
+    default:
+      return /^[a-zA-Z0-9_-]{1,32}$/.test(val)
+  }
+}
+
+/** 判断当前 URL 是否带有会被规范化丢弃/改写的查询参数（用于 301 归一防爬虫组合爆炸） */
+export function needsCanonicalQueryRedirect(rawUrl: URL): boolean {
+  if (!rawUrl.search) return false
+  const canonical = new URL(normalizeCacheUrl(rawUrl))
+  const currentEntries = [...rawUrl.searchParams.entries()].map(([k, v]) => `${k}=${v}`).sort()
+  const canonEntries = [...canonical.searchParams.entries()].map(([k, v]) => `${k}=${v}`).sort()
+  return currentEntries.join('&') !== canonEntries.join('&')
+}
 
 export function normalizeCacheUrl(rawUrl: URL): string {
   const path = rawUrl.pathname
@@ -108,7 +152,7 @@ export function normalizeCacheUrl(rawUrl: URL): string {
     const entries: Array<[string, string]> = []
     for (const key of rule.params) {
       const val = rawUrl.searchParams.get(key)
-      if (val !== null && val !== '') entries.push([key, val.trim()])
+      if (val !== null && isCanonicalParamValue(key, val.trim())) entries.push([key, val.trim()])
     }
     entries.sort((a, b) => a[0].localeCompare(b[0]))
     for (const [k, v] of entries) clean.searchParams.set(k, v)
@@ -132,8 +176,17 @@ export function edgePolicyFor(path: string): EdgePolicy | null {
     path === '/account' ||
     path === '/admin' ||
     path.startsWith('/admin/') ||
-    (path.startsWith('/api/') && path !== '/api/search')
+    path.startsWith('/api/admin')
   ) {
+    return null
+  }
+  // 白名单公开只读 API 允许边缘缓存；其余 API（含 /api/posts、/api/links 等管理员接口、用户态接口）一律不缓存
+  if (path.startsWith('/api/')) {
+    if (path === '/api/search') return { freshSec: 300, staleSec: 3600 }
+    if (path === '/api/deals') return { freshSec: 120, staleSec: 3600 }
+    if (path === '/api/feeds') return { freshSec: 120, staleSec: 3600 }
+    if (path === '/api/likes') return { freshSec: 90, staleSec: 1800 }
+    if (path === '/api/comments') return { freshSec: 30, staleSec: 600 }
     return null
   }
   if (path === '/sitemap.xml') return { freshSec: 21600, staleSec: 86400 }
@@ -189,6 +242,9 @@ export async function withEdgeCache(
   const cacheKey = new Request(normalizedUrl, { method: 'GET' })
 
   const storeInEdge = async (res: Response, ttlSec: number, freshUntilMs: number) => {
+    if (res.headers.has('Set-Cookie') || res.headers.get('X-XTcer-Degraded') === '1') {
+      return await res.arrayBuffer()
+    }
     const buf = await res.arrayBuffer()
     const headers = new Headers(res.headers)
     headers.set('X-XTcer-Fresh-Until', String(freshUntilMs))
@@ -211,6 +267,9 @@ export async function withEdgeCache(
       } else if (!sameBuild) {
         // v2 新部署上线：不返回旧版 UI，但保留旧 v2 副本（复用稳定的 /assets/app.css）做 D1 故障兜底
         staleBuildFallback = hit
+      } else if (hit.headers.get('X-XTcer-Degraded') === '1') {
+        // 防御旧版本遗留的降级副本：不当成有效命中，直接穿透重新渲染
+        if (waitUntil) waitUntil(edgeCache.delete(cacheKey).catch(() => {}))
       } else {
         const freshUntil = Number(hit.headers.get('X-XTcer-Fresh-Until') || '0')
         const isFresh = freshUntil === 0 || Date.now() < freshUntil
@@ -268,22 +327,13 @@ export async function withEdgeCache(
   headers.set('X-XTcer-Cache', isDegraded ? 'DEGRADED' : 'MISS')
 
   if (isDegraded) {
-    const buf = await res.arrayBuffer()
-    if (waitUntil) {
-      const putHeaders = new Headers(headers)
-      putHeaders.set('X-XTcer-Build', buildId)
-      putHeaders.set('Cache-Control', 'public, max-age=15')
-      waitUntil(
-        edgeCache
-          .put(cacheKey, new Response(buf, { status: res.status, statusText: res.statusText, headers: putHeaders }))
-          .catch((e) => console.error('[edge put degraded]', e)),
-      )
-    }
+    // 降级响应绝不写入 edgeCache：避免 15s 降级副本在 freshUntil=0 时被误判新鲜而遮住正常页面。
+    // 若同构建正常副本存在会在上方 STALE 分支命中；此处只透传不写缓存。
     headers.set('Cache-Control', 'no-store')
-    return new Response(buf, { status: res.status, statusText: res.statusText, headers })
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
   }
 
-  if (res.status === 200) {
+  if (res.status === 200 && !headers.has('Set-Cookie')) {
     headers.set('Cache-Control', `public, s-maxage=${policy.freshSec}, stale-while-revalidate=${policy.staleSec}`)
     const buf = await res.arrayBuffer()
     if (waitUntil) {

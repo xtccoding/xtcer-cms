@@ -67,26 +67,45 @@ async function callCerebras(env: Env | undefined, model: string, prompt: string,
 
 // ---------------------------------------------------------------- Public Health Check
 
+// 模块级 15s 短缓存：防止内网监控/HomeDash 每 20s 探测放大成高频 D1 请求
+let healthProbeCache: { at: number; ok: boolean; err?: string; latencyMs: number } | null = null
+
 api.get('/health', async (c) => {
+  if (healthProbeCache && Date.now() - healthProbeCache.at < 15_000) {
+    const p = healthProbeCache
+    return json(
+      {
+        status: p.ok ? 'ok' : 'degraded',
+        arch: 'hono-edge-v2',
+        build: assetVersion(),
+        d1: { ok: p.ok, latencyMs: p.latencyMs, cached: true, ...(p.err ? { error: p.err } : {}) },
+        timestamp: new Date().toISOString(),
+      },
+      p.ok ? 200 : 503,
+    )
+  }
   const t0 = Date.now()
   let d1Ok = false
   let d1Error: string | undefined
   if (c.env?.DB) {
     try {
-      await c.env.DB.prepare('SELECT 1').first()
+      // 真实读取 1 行：避免 SELECT 1（rows_read=0）在 D1 免费额度超限(7500)时仍返回 ok 的假健康
+      await c.env.DB.prepare('SELECT id FROM posts LIMIT 1').first()
       d1Ok = true
     } catch (e: any) {
-      d1Error = e?.message || 'D1 error'
+      d1Error = String(e?.message || 'D1 error').slice(0, 140)
     }
   } else {
     d1Error = 'DB binding missing'
   }
+  const latencyMs = Date.now() - t0
+  healthProbeCache = { at: Date.now(), ok: d1Ok, err: d1Error, latencyMs }
   return json(
     {
       status: d1Ok ? 'ok' : 'degraded',
       arch: 'hono-edge-v2',
       build: assetVersion(),
-      d1: { ok: d1Ok, latencyMs: Date.now() - t0, ...(d1Error ? { error: d1Error } : {}) },
+      d1: { ok: d1Ok, latencyMs, ...(d1Error ? { error: d1Error } : {}) },
       timestamp: new Date().toISOString(),
     },
     d1Ok ? 200 : 503,

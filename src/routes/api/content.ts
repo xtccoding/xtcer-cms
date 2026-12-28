@@ -263,11 +263,17 @@ api.get('/deals', async (c) => {
   try {
     const includeAll = c.req.query('all') === '1' && isAdmin(c)
     if (includeAll) return json(await listAllDeals(c.env))
+    // include_expired 仅限管理员使用，防止匿名请求绕过公开缓存拉全量失效优惠
+    const includeExpired = c.req.query('include_expired') === '1' && isAdmin(c)
+    const cleanParam = (v: string | undefined) => {
+      const s = (v || '').trim()
+      return /^[a-zA-Z0-9_-]{1,32}$/.test(s) ? s : null
+    }
     const data = await listDeals(
       {
-        includeExpired: c.req.query('include_expired') === '1',
-        category: c.req.query('category') || null,
-        region: c.req.query('region') || null,
+        includeExpired,
+        category: cleanParam(c.req.query('category')),
+        region: cleanParam(c.req.query('region')),
       },
       c.env,
     )
@@ -353,9 +359,12 @@ api.post('/deals/batch', async (c) => {
 // ---------------------------------------------------------------- Feeds
 
 api.get('/feeds', async (c) => {
-  const type = c.req.query('type') || null
-  const priority = c.req.query('priority') || null
-  const limit = Math.min(parseInt(c.req.query('limit') || '100', 10) || 100, 500)
+  const rawType = (c.req.query('type') || '').trim()
+  const rawPriority = (c.req.query('priority') || '').trim()
+  const type = /^[a-zA-Z0-9_-]{1,32}$/.test(rawType) ? rawType : null
+  const priority = /^[a-zA-Z0-9_-]{1,32}$/.test(rawPriority) ? rawPriority : null
+  // 防 limit=-1（SQLite 中 LIMIT -1 代表不限制行数返回整表）与超大 limit
+  const limit = Math.max(1, Math.min(parseInt(c.req.query('limit') || '100', 10) || 100, 120))
   try {
     return json(await listFeedsByPriority({ limit, type, priority }, c.env))
   } catch (e: any) {
@@ -579,7 +588,8 @@ function calcRelevance(query: string, title = '', content = ''): number {
 api.get('/search', async (c) => {
   const q = (c.req.query('q') || '').trim()
   const typeParam = (c.req.query('type') || '').trim()
-  const page = Math.max(1, parseInt(c.req.query('page') || '1', 10) || 1)
+  // 限制最大翻页深度（page<=20），防止爬虫用超大 OFFSET 触发 SQLite 逐行跳读扫描放大
+  const page = Math.min(20, Math.max(1, parseInt(c.req.query('page') || '1', 10) || 1))
   const limit = Math.min(Math.max(1, parseInt(c.req.query('limit') || '18', 10) || 18), 50)
   const sort = c.req.query('sort') || 'relevance'
   const order = c.req.query('order') || 'desc'

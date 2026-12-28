@@ -20,7 +20,7 @@ const db = (env?: Env) => getDb(env)
 
 const SNAP_TAGS_KEY = '_snap:tags'
 const SNAP_COUNTS_KEY = '_snap:counts'
-const SNAP_TTL_MS = 30 * 60_000 // 物化快照 D1 内 30 分钟有效
+const SNAP_TTL_MS = 60 * 60_000 // 物化快照 D1 内 60 分钟有效（降低重算频率）
 
 export interface TagStat {
   tag: string
@@ -97,7 +97,7 @@ async function dropTags(kind: 'feed' | 'post', ids: string[], env?: Env) {
 
 // ---------------------------------------------------------------- 物化快照（单行读替代全表扫）
 
-async function readSnapshot<T extends { updatedAt?: string }>(key: string, env?: Env): Promise<T | null> {
+async function readSnapshot<T extends { updatedAt?: string }>(key: string, env?: Env, allowStale = false): Promise<T | null> {
   try {
     const row = await db(env)
       .select({ value: s.siteSettings.value })
@@ -108,7 +108,7 @@ async function readSnapshot<T extends { updatedAt?: string }>(key: string, env?:
     const parsed = parseJson<T | null>(row.value, null)
     if (!parsed?.updatedAt) return null
     const age = Date.now() - Date.parse(parsed.updatedAt)
-    if (Number.isFinite(age) && age < SNAP_TTL_MS) return parsed
+    if (allowStale || (Number.isFinite(age) && age < SNAP_TTL_MS)) return parsed
     return null
   } catch {
     return null
@@ -147,22 +147,8 @@ export async function computeTagStats(env?: Env): Promise<TagStatsSnapshot> {
     for (const r of feedAgg) counts.set(r.tag, (counts.get(r.tag) || 0) + Number(r.n))
     for (const r of postAgg) counts.set(r.tag, (counts.get(r.tag) || 0) + Number(r.n))
   } else {
-    const [feedRows, postRows] = await Promise.all([
-      db(env).select({ tags: s.feeds.tags }).from(s.feeds),
-      db(env).select({ tags: s.posts.tags }).from(s.posts),
-    ])
-    for (const r of postRows) {
-      for (const t of parseJson<string[]>(r.tags, [])) {
-        const k = normalizeTagKey(t)
-        if (k) counts.set(k, (counts.get(k) || 0) + 1)
-      }
-    }
-    for (const r of feedRows) {
-      for (const t of parseJson<string[]>(r.tags, [])) {
-        const k = normalizeTagKey(t)
-        if (k) counts.set(k, (counts.get(k) || 0) + 1)
-      }
-    }
+    // 禁止在标签索引不可用时全表拉取 posts/feeds 的 JSON tags 列（会扫全表烧穿 D1 行读取额度）
+    throw new Error('tag index not ready; skip full-table tag scan')
   }
 
   const tags: TagStat[] = [...counts.entries()]
@@ -183,7 +169,10 @@ export async function getTagStats(env?: Env): Promise<TagStatsSnapshot> {
       return await computeTagStats(env)
     } catch (e: any) {
       console.error('[getTagStats]', e?.message || e)
-      return { tags: [], totalItems: 0, updatedAt: '' }
+      // 重算失败回退最近一份物化快照（只读 1 行）；无快照则抛出让 memoize Stale-If-Error / safeQuery 处理，不缓存空标签
+      const fallback = await readSnapshot<TagStatsSnapshot>(SNAP_TAGS_KEY, env, true)
+      if (fallback) return fallback
+      throw e
     }
   })
 }
@@ -383,56 +372,48 @@ export async function listPostCandidates(excludeId: string, limit = 30, env?: En
 
 export async function listPostsByTag(tag: string, limit: number, offset = 0, env?: Env): Promise<PostLite[]> {
   const key = normalizeTagKey(tag)
-  const cols = {
-    id: s.posts.id,
-    title: s.posts.title,
-    summary: s.posts.summary,
-    content: sql<string>`substr(coalesce(${s.posts.content}, ''), 1, 360)`,
-    content_length: sql<number>`length(coalesce(${s.posts.content}, ''))`,
-    created_at: s.posts.created_at,
-    views: s.posts.views,
-    author: s.posts.author,
-    tags: s.posts.tags,
-  }
-  if (await tagIndexReady(env)) {
-    if (!key) return []
+  if (!key || !(await tagIndexReady(env))) return []
+  return memoize(`posts:tag:${key}:${limit}:${Math.min(offset, 2000)}`, 120_000, async () => {
     const rows = await db(env)
-      .select(cols)
+      .select({
+        id: s.posts.id,
+        title: s.posts.title,
+        summary: s.posts.summary,
+        content: sql<string>`substr(coalesce(${s.posts.content}, ''), 1, 360)`,
+        content_length: sql<number>`length(coalesce(${s.posts.content}, ''))`,
+        created_at: s.posts.created_at,
+        views: s.posts.views,
+        author: s.posts.author,
+        tags: s.posts.tags,
+      })
       .from(s.posts)
       .innerJoin(s.postTagsIndex, eq(s.postTagsIndex.post_id, s.posts.id))
       .where(eq(s.postTagsIndex.tag_key, key))
       .orderBy(desc(s.posts.created_at))
       .limit(limit)
-      .offset(offset)
+      .offset(Math.min(offset, 2000))
     return rows.map((r) => ({ ...postTags(r), content_length: Number(r.content_length || 0) }))
-  }
-  const rows = await db(env)
-    .select(cols)
-    .from(s.posts)
-    .where(like(s.posts.tags, `%${JSON.stringify(tag).slice(1, -1)}%`))
-    .orderBy(desc(s.posts.created_at))
-    .limit(limit)
-    .offset(offset)
-  return rows.map((r) => ({ ...postTags(r), content_length: Number(r.content_length || 0) }))
+  })
 }
 
 export async function listPostsByAnyTag(tags: string[], limit: number, env?: Env): Promise<PostLite[]> {
   if (tags.length === 0) return []
   const keys = [...new Set(tags.map(normalizeTagKey).filter(Boolean))]
-  const cols = {
-    id: s.posts.id,
-    title: s.posts.title,
-    summary: s.posts.summary,
-    content: sql<string>`substr(coalesce(${s.posts.content}, ''), 1, 360)`,
-    content_length: sql<number>`length(coalesce(${s.posts.content}, ''))`,
-    created_at: s.posts.created_at,
-    views: s.posts.views,
-    author: s.posts.author,
-    tags: s.posts.tags,
-  }
-  if (keys.length && (await tagIndexReady(env))) {
+  if (!keys.length || !(await tagIndexReady(env))) return []
+  const cacheKey = `posts:tags:${keys.slice().sort().join(',')}:${limit}`
+  return memoize(cacheKey, 120_000, async () => {
     const rows = await db(env)
-      .select(cols)
+      .select({
+        id: s.posts.id,
+        title: s.posts.title,
+        summary: s.posts.summary,
+        content: sql<string>`substr(coalesce(${s.posts.content}, ''), 1, 360)`,
+        content_length: sql<number>`length(coalesce(${s.posts.content}, ''))`,
+        created_at: s.posts.created_at,
+        views: s.posts.views,
+        author: s.posts.author,
+        tags: s.posts.tags,
+      })
       .from(s.posts)
       .innerJoin(s.postTagsIndex, eq(s.postTagsIndex.post_id, s.posts.id))
       .where(inArray(s.postTagsIndex.tag_key, keys))
@@ -440,15 +421,7 @@ export async function listPostsByAnyTag(tags: string[], limit: number, env?: Env
       .orderBy(desc(s.posts.created_at))
       .limit(limit)
     return rows.map((r) => ({ ...postTags(r), content_length: Number(r.content_length || 0) }))
-  }
-  const where = or(...tags.map((t) => like(s.posts.tags, `%${JSON.stringify(t).slice(1, -1)}%`)))
-  const rows = await db(env)
-    .select(cols)
-    .from(s.posts)
-    .where(where)
-    .orderBy(desc(s.posts.created_at))
-    .limit(limit)
-  return rows.map((r) => ({ ...postTags(r), content_length: Number(r.content_length || 0) }))
+  })
 }
 
 export async function createPost(input: any, env?: Env) {
@@ -579,23 +552,25 @@ export async function listDeals(
   opts: { includeExpired?: boolean; category?: string | null; region?: string | null } = {},
   env?: Env,
 ) {
-  const isDefaultPublic = !opts.includeExpired && !opts.category && !opts.region
-  const loader = async () => {
+  // 所有公开参数组合统一走 2 分钟 L1 缓存（原来带 category/region 就完全无缓存直查 D1）
+  const cat = (opts.category || '').slice(0, 32)
+  const reg = (opts.region || '').slice(0, 32)
+  const memoKey = `deals:list:${opts.includeExpired ? 1 : 0}:${cat}:${reg}`
+  return memoize(memoKey, 120_000, async () => {
     const today = new Date().toISOString().slice(0, 10)
     const where: any[] = [eq(s.deals.is_active, 1)]
     if (!opts.includeExpired) {
       where.push(or(sql`${s.deals.expiry} IS NULL`, gte(s.deals.expiry, today)))
     }
-    if (opts.category) where.push(eq(s.deals.category, opts.category))
-    if (opts.region) where.push(eq(s.deals.region, opts.region))
+    if (cat) where.push(eq(s.deals.category, cat))
+    if (reg) where.push(eq(s.deals.region, reg))
     return db(env)
       .select()
       .from(s.deals)
       .where(and(...where))
       .orderBy(sql`${s.deals.price_cny} IS NULL`, asc(s.deals.price_cny))
       .limit(2000)
-  }
-  return isDefaultPublic ? memoize('deals:active', 90_000, loader) : loader()
+  })
 }
 
 export async function listAllDeals(env?: Env) {
@@ -709,9 +684,9 @@ export async function listFeedsByTypes(types: string[], limit: number, env?: Env
 
 export async function listFeedsByTag(tag: string, limit: number, offset = 0, env?: Env) {
   const key = normalizeTagKey(tag)
+  if (!key || !(await tagIndexReady(env))) return []
   const order = sql`${s.feeds.published_at} IS NULL`
-  if (await tagIndexReady(env)) {
-    if (!key) return []
+  return memoize(`feeds:tag:${key}:${limit}:${Math.min(offset, 2000)}`, 120_000, async () => {
     const rows = await db(env)
       .select({ ...getTableColumns(s.feeds) })
       .from(s.feeds)
@@ -719,17 +694,9 @@ export async function listFeedsByTag(tag: string, limit: number, offset = 0, env
       .where(eq(s.feedTags.tag_key, key))
       .orderBy(order, desc(s.feeds.published_at))
       .limit(limit)
-      .offset(offset)
+      .offset(Math.min(offset, 2000))
     return rows.map(feedRow)
-  }
-  const rows = await db(env)
-    .select()
-    .from(s.feeds)
-    .where(like(s.feeds.tags, `%${JSON.stringify(tag).slice(1, -1)}%`))
-    .orderBy(order, desc(s.feeds.published_at))
-    .limit(limit)
-    .offset(offset)
-  return rows.map(feedRow)
+  })
 }
 
 function feedValues(input: any, now: string) {
@@ -949,7 +916,7 @@ export async function incrementFileDownloads(slug: string, env?: Env) {
 // ---------------------------------------------------------------- deal_likes
 
 export async function listLikeCounts(env?: Env): Promise<Record<string, number>> {
-  return memoize('likes:all', 60_000, async () => {
+  return memoize('likes:all', 180_000, async () => {
     const rows = await db(env)
       .select({ target: s.dealLikes.target, n: sql<number>`count(*)` })
       .from(s.dealLikes)
@@ -1129,8 +1096,14 @@ export async function upsertSetting(key: string, value: unknown, env?: Env) {
 // ---------------------------------------------------------------- 搜索（limit+1 砍掉冗余 COUNT(*)）
 
 export async function searchPosts(q: string, limit: number, offset: number, asc_ = false, env?: Env) {
-  const pattern = `%${q}%`
-  const where = or(like(s.posts.title, pattern), like(s.posts.summary, pattern), like(s.posts.tags, pattern), like(s.posts.content, pattern))
+  const pattern = `%${q.slice(0, 60)}%`
+  const conds: any[] = [like(s.posts.title, pattern), like(s.posts.summary, pattern)]
+  const key = normalizeTagKey(q)
+  if (key && (await tagIndexReady(env))) {
+    // 标签匹配走 post_tags 索引子查询；严禁对 posts.content / posts.tags JSON 做 LIKE 全表扫
+    conds.push(sql`${s.posts.id} IN (SELECT post_id FROM post_tags WHERE tag_key = ${key})`)
+  }
+  const safeOffset = Math.min(Math.max(0, offset), 1000)
   const rows = await db(env)
     .select({
       id: s.posts.id,
@@ -1142,25 +1115,30 @@ export async function searchPosts(q: string, limit: number, offset: number, asc_
       tags: s.posts.tags,
     })
     .from(s.posts)
-    .where(where)
+    .where(or(...conds))
     .orderBy(asc_ ? asc(s.posts.created_at) : desc(s.posts.created_at))
     .limit(limit + 1)
-    .offset(offset)
+    .offset(safeOffset)
   const hasMore = rows.length > limit
   const sliced = rows.slice(0, limit).map(postTags)
   return { rows: sliced, hasMore }
 }
 
 export async function searchFeeds(q: string, limit: number, offset: number, asc_ = false, env?: Env) {
-  const pattern = `%${q}%`
-  const where = or(like(s.feeds.title, pattern), like(s.feeds.summary, pattern), like(s.feeds.tags, pattern))
+  const pattern = `%${q.slice(0, 60)}%`
+  const conds: any[] = [like(s.feeds.title, pattern), like(s.feeds.summary, pattern)]
+  const key = normalizeTagKey(q)
+  if (key && (await tagIndexReady(env))) {
+    conds.push(sql`${s.feeds.id} IN (SELECT feed_id FROM feed_tags WHERE tag_key = ${key})`)
+  }
+  const safeOffset = Math.min(Math.max(0, offset), 1000)
   const rows = await db(env)
     .select()
     .from(s.feeds)
-    .where(where)
+    .where(or(...conds))
     .orderBy(sql`${s.feeds.published_at} IS NULL`, asc_ ? asc(s.feeds.published_at) : desc(s.feeds.published_at))
     .limit(limit + 1)
-    .offset(offset)
+    .offset(safeOffset)
   const hasMore = rows.length > limit
   return { rows: rows.slice(0, limit).map(feedRow), hasMore }
 }
